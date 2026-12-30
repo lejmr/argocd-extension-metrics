@@ -168,6 +168,18 @@ After install, edit the `config.json` key of the `argocd-metrics-server-configma
 - `queryExpression` is PromQL. `{{.name}}`, `{{.namespace}}`, `{{.application_name}}`, `{{.project}}`, and `{{.duration}}` are filled in from the resource being viewed. `{{.name}}` is the resource name plus `.*`. `{{.pods}}` and `{{.namespaces}}` are regular expressions that match only the pods of the resource, including the ones that are already gone: the pods of `web-stage` do not show up under `web`. Use them instead of `{{.name}}` for metrics with a `pod` label.
 - `provider.address` is the Prometheus URL reachable from the metrics server.
 
+A StatefulSet with such a dashboard for the CPU and memory:
+
+![Metrics tab of a StatefulSet](./docs/images/statefulset.png)
+
+The Deployment `web` with `{{.name}}` in the queries, together with a pod of `web-stage`:
+
+![Pods selected by the name](./docs/images/pods-by-name.png)
+
+The same with `{{.namespaces}}` and `{{.pods}}`:
+
+![The exact pods of the Deployment](./docs/images/exact-pods.png)
+
 The server reads `config.json` once at startup. The install manifest also mounts that file with `subPath`, so Kubernetes will not refresh it in a running container. After editing the ConfigMap, roll the server:
 
 ```sh
