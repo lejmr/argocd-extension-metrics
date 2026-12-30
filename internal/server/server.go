@@ -20,12 +20,16 @@ import (
 const PROMETHEUS_TYPE = "prometheus"
 const WAVEFRONT_TYPE = "wavefront"
 
+const configPath = "app/config.json"
+
 type O11yServer struct {
 	logger    *zap.SugaredLogger
 	config    O11yConfig
 	provider  MetricsProvider
 	port      int
 	enableTLS bool
+	// prometheusAddress is used when the configuration has none
+	prometheusAddress string
 }
 
 type MetricsProvider interface {
@@ -64,16 +68,17 @@ func validatePathParam(pathParam string, pathParamName string) error {
 	return nil
 }
 
-func NewO11yServer(logger *zap.SugaredLogger, port int, enableTLS bool) O11yServer {
+func NewO11yServer(logger *zap.SugaredLogger, port int, enableTLS bool, prometheusAddress string) O11yServer {
 	return O11yServer{
-		logger:    logger,
-		port:      port,
-		enableTLS: enableTLS,
+		logger:            logger,
+		port:              port,
+		enableTLS:         enableTLS,
+		prometheusAddress: prometheusAddress,
 	}
 }
 func (ms *O11yServer) Run(ctx context.Context) {
 
-	err := ms.readConfig()
+	err := ms.readConfig(configPath)
 
 	if err != nil {
 		panic(err)
@@ -248,14 +253,22 @@ func (ms *O11yServer) dashboardConfig(ctx *gin.Context) {
 	ms.provider.getDashboard(ctx)
 }
 
-func (ms *O11yServer) readConfig() error {
-	yamlFile, err := os.ReadFile("app/config.json")
-	if err != nil {
+// readConfig reads the optional configuration. Without it the built-in dashboards are shown.
+func (ms *O11yServer) readConfig(path string) error {
+	file, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("read config: %w", err)
 	}
-	err = json.Unmarshal(yamlFile, &ms.config)
-	if err != nil {
-		return fmt.Errorf("unmarshal config: %w", err)
+	if err == nil {
+		if err := json.Unmarshal(file, &ms.config); err != nil {
+			return fmt.Errorf("unmarshal config: %w", err)
+		}
+	}
+	if ms.config.Prometheus == nil && ms.config.Wavefront == nil {
+		ms.config.Prometheus = &MetricsConfigProvider{}
+	}
+	if prometheus := ms.config.Prometheus; prometheus != nil && prometheus.Provider.Address == "" {
+		prometheus.Provider.Address = ms.prometheusAddress
 	}
 	return nil
 }

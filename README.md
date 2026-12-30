@@ -26,12 +26,10 @@ cd argocd-extension-metrics
 kustomize build ./manifests | kubectl apply -f -
 ```
 
-All graphs are configured in the `argocd-metrics-server-configmap`.
-The example configmap provided in the `manifests` defines how to
-extract and query Prometheus to display the golden signal metrics in
-Argo CD UI. Replace those queries with ones that match the metrics in
-your Prometheus. See [Configuration](#configuration).
-
+There is nothing to configure: the CPU, memory and network of every pod, workload and application come from
+the cAdvisor metrics that Prometheus reads from the kubelets. The server expects Prometheus at
+`http://prometheus-operated.monitoring.svc.cluster.local:9090`. If yours is elsewhere, change
+`-prometheus-address` in `manifests/deployment.yaml`. A server with the same API, such as VictoriaMetrics or Thanos, works, too.
 
 ### Install UI extension
 
@@ -118,7 +116,7 @@ extension.config: |-
 
 ## Configuration
 
-After install, edit the `config.json` key of the `argocd-metrics-server-configmap` ConfigMap. A graph shows "Metric unavailable" when its query does not match anything in Prometheus.
+To replace the built-in dashboard of a kind with your own, create the ConfigMap `argocd-metrics-server-configmap` with the key `config.json`; `manifests/example-configmap.yaml` is an example. A graph shows "Metric unavailable" when its query does not match anything in Prometheus.
 
 ```json
 {
@@ -161,14 +159,14 @@ After install, edit the `config.json` key of the `argocd-metrics-server-configma
 ```
 
 - `applications[].name` is an Argo CD application name. The entry with `"default": true` is used for every application that does not have its own entry.
-- `groupKind` selects the resource page. Use `pod`, `deployment`, `rollout`, `statefulset`, `daemonset`, `replicaset`, `cronjob`, `job`, or `application`. Those are the only kinds the UI extension registers, and the value must be lowercase. `defaultDashboard`, next to `dashboards`, is used for the kinds that have no dashboard of their own.
+- `groupKind` selects the resource page. Use `pod`, `deployment`, `rollout`, `statefulset`, `daemonset`, `replicaset`, `cronjob`, `job`, or `application`. Those are the only kinds the UI extension registers, and the value must be lowercase. `defaultDashboard`, next to `dashboards`, is used for the kinds that have no dashboard of their own. Without both, a kind keeps its built-in dashboard.
 - `tabs` lists the tab names. Each row's `tab` must be one of them.
 - `graphType` is `line`, `pie`, `anomaly`, or `usage`. See [Usage graphs](#usage-graphs) for the last one.
 - `metricName` is the Prometheus label used as the graph legend. Set it to the label in the query's `by (...)`.
 - `queryExpression` is PromQL. `{{.name}}`, `{{.namespace}}`, `{{.application_name}}`, `{{.project}}`, and `{{.duration}}` are filled in from the resource being viewed. `{{.name}}` is the resource name plus `.*`. `{{.pods}}` and `{{.namespaces}}` are regular expressions that match only the pods of the resource, including the ones that are already gone: the pods of `web-stage` do not show up under `web`. Use them instead of `{{.name}}` for metrics with a `pod` label.
-- `provider.address` is the Prometheus URL reachable from the metrics server.
+- `provider.address` is the Prometheus URL reachable from the metrics server. Without it, `-prometheus-address` is used.
 
-The server reads `config.json` once at startup. The install manifest also mounts that file with `subPath`, so Kubernetes will not refresh it in a running container. After editing the ConfigMap, roll the server:
+The server reads `config.json` once at startup. After editing the ConfigMap, roll the server:
 
 ```sh
 kubectl rollout restart deployment/argocd-metrics-server

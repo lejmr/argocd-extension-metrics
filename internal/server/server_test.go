@@ -121,7 +121,7 @@ func createContextAndNewO11yServer(w *httptest.ResponseRecorder) (ctx *gin.Conte
 	var port int
 	var enableTLS bool
 	logger := logging.NewLogger().Named("metric-server")
-	ms = NewO11yServer(logger, port, enableTLS)
+	ms = NewO11yServer(logger, port, enableTLS, "")
 	var temp MetricsProvider = MockO11yServer{}
 	ms.provider = temp
 	ctx = GetTestGinContext(w)
@@ -202,7 +202,7 @@ func TestDashboardConfig(t *testing.T) {
 func TestAccessLogIsOneJSONEvent(t *testing.T) {
 	core, recorded := observer.New(zapcore.InfoLevel)
 	logger := zap.New(core).Sugar().Named("metric-server")
-	ms := NewO11yServer(logger, 0, false)
+	ms := NewO11yServer(logger, 0, false, "")
 
 	gin.SetMode(gin.TestMode)
 	handler := gin.New()

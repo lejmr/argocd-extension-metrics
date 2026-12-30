@@ -43,17 +43,19 @@ func (pp *PrometheusProvider) getType() string {
 	return PROMETHEUS_TYPE
 }
 
+// dashboard returns the configured dashboard, or the built-in one for a kind that has none.
+func (pp *PrometheusProvider) dashboard(appName, groupKind string) *Dashboard {
+	if app := pp.config.getApp(appName); app != nil {
+		if dash := app.getDashBoard(groupKind); dash != nil {
+			return dash
+		}
+	}
+	return builtinDashboard(groupKind)
+}
+
 // getDashboard returns the dashboard configuration for the specified application
 func (pp *PrometheusProvider) getDashboard(ctx *gin.Context) {
-	appName := ctx.Param("application")
-	groupKind := ctx.Param("groupkind")
-	app := pp.config.getApp(appName)
-	if app == nil {
-		ctx.JSON(http.StatusBadRequest, "Requested/Default Application not found")
-		return
-	}
-	dash := app.getDashBoard(groupKind)
-
+	dash := pp.dashboard(ctx.Param("application"), ctx.Param("groupkind"))
 	if dash == nil {
 		ctx.JSON(http.StatusBadRequest, "Requested/Default Dashboard not found")
 		return
@@ -140,12 +142,7 @@ func (pp *PrometheusProvider) execute(ctx *gin.Context) {
 
 	env := ctx.Request.URL.Query()
 
-	application := pp.config.getApp(app)
-	if application == nil {
-		ctx.JSON(http.StatusBadRequest, "Requested/Default Application not found")
-		return
-	}
-	dashboard := application.getDashBoard(groupKind)
+	dashboard := pp.dashboard(app, groupKind)
 	if dashboard == nil {
 		ctx.JSON(http.StatusBadRequest, "Requested/Default Dashboard not found")
 		return
