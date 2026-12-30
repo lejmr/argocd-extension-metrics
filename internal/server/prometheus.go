@@ -89,6 +89,11 @@ func executeGraphQuery(ctx *gin.Context, queryExpression string, query url.Value
 	if err != nil {
 		return nil, nil, err
 	}
+	r, err := queryRange(query, duration, time.Now())
+	if err != nil {
+		return nil, nil, err
+	}
+	addResolution(variables, r.Step, pp.config.Provider.ScrapeInterval)
 
 	buf := new(bytes.Buffer)
 	err = tmpl.Execute(buf, variables)
@@ -97,11 +102,6 @@ func executeGraphQuery(ctx *gin.Context, queryExpression string, query url.Value
 	}
 
 	strQuery := buf.String()
-	r := v1.Range{
-		Start: time.Now().Add(-duration),
-		End:   time.Now(),
-		Step:  time.Minute,
-	}
 
 	result, warnings, infos, err := pp.provider.QueryRange(ctx, strQuery, r)
 
@@ -159,7 +159,11 @@ func (pp *PrometheusProvider) execute(ctx *gin.Context) {
 	if graph != nil {
 
 		var data AggregatedResponse
-		result, warnings, err := executeGraphQuery(ctx, graph.QueryExpression, env, duration, pp)
+		queryExpression := graph.QueryExpression
+		if ctx.Query("total") == "true" && graph.TotalQueryExpression != "" {
+			queryExpression = graph.TotalQueryExpression
+		}
+		result, warnings, err := executeGraphQuery(ctx, queryExpression, env, duration, pp)
 
 		if err != nil {
 			ctx.JSON(http.StatusBadRequest, err.Error())

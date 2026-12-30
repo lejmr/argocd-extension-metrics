@@ -84,6 +84,7 @@ export const component = Extension;
     ["apps", "ReplicaSet"],
     ["batch", "CronJob"],
     ["batch", "Job"],
+    ["argoproj.io", "Application"],
   ];
   kinds.forEach(([group, kind]) =>
     window?.extensionsAPI?.registerResourceExtension(component, group, kind, "Metrics", { icon: "fa fa-chart-area" })
