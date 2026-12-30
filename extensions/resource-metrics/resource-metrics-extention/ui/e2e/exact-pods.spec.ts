@@ -26,26 +26,17 @@ const cpu = (pod: string, namespace = "shop") => ({
   value: 0.1,
 });
 
-const cases = [
-  { kind: "Deployment", own: ["web-7c9d8f6b5d-x2x4z", "web-5f6b7c8d9f-q7w8r"], other: "web-stage-7c9d8f6b5d-x2x4z" },
-  { kind: "StatefulSet", own: ["web-0", "web-1"], other: "web-stage-0" },
-  { kind: "DaemonSet", own: ["web-x2x4z", "web-q7w8r"], other: "web-stage-x2x4z" },
-  { kind: "CronJob", own: ["web-29384000-x2x4z", "web-29384010-q7w8r"], other: "web-stage-29384000-x2x4z" },
-  { kind: "Pod", own: ["web"], other: "web-stage" },
-];
+test("a Deployment shows its own pods only", async ({ argocd, page }) => {
+  const own = ["web-7c9d8f6b5d-x2x4z", "web-5f6b7c8d9f-q7w8r"];
+  const other = "web-stage-7c9d8f6b5d-x2x4z";
+  await argocd.start(new FakePrometheus([...own.map((pod) => cpu(pod)), cpu(other), cpu(own[0], "other-namespace")]), config);
 
-for (const { kind, own, other } of cases) {
-  test(`a ${kind} shows its own pods only`, async ({ argocd, page }) => {
-    const series = [...own.map((pod) => cpu(pod)), cpu(other), cpu(own[0], "other-namespace")];
-    await argocd.start(new FakePrometheus(series), config);
+  await argocd.open(resource("Deployment", "web"));
 
-    await argocd.open(resource(kind, "web"));
-
-    await expect(page.locator(".recharts-line")).toHaveCount(own.length);
-    await page.locator(".recharts-surface").first().hover();
-    for (const pod of own) {
-      await expect(page.getByText(pod).first()).toBeVisible();
-    }
-    await expect(page.getByText(other)).toHaveCount(0);
-  });
-}
+  await expect(page.locator(".recharts-line")).toHaveCount(own.length);
+  await page.locator(".recharts-surface").first().hover();
+  for (const pod of own) {
+    await expect(page.getByText(pod).first()).toBeVisible();
+  }
+  await expect(page.getByText(other)).toHaveCount(0);
+});

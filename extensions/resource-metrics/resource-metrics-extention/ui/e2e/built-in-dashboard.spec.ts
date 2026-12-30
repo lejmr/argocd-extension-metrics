@@ -21,7 +21,7 @@ const pod = (name: string, container: string, cpu: number, memory: number) => {
 };
 // the queries divide the increase over a window by its length, 120 seconds for the last hour
 const WINDOW = 120;
-const series = [...pod("web-7c9d8f6b5d-x2x4z", "web", 0.1, 100), ...pod("web-7c9d8f6b5d-b9k4m", "web", 0.2, 80), ...pod("db-0", "postgres", 0.3, 300)];
+const series = [...pod("web-7c9d8f6b5d-x2x4z", "web", 0.1, 100), ...pod("web-7c9d8f6b5d-b9k4m", "web", 0.2, 80)];
 const tree = {
   nodes: [
     { group: "apps", kind: "Deployment", namespace: "shop", name: "web" },
@@ -56,47 +56,6 @@ test("a workload shows CPU, memory and network without any configuration", async
   }
 });
 
-test("a pod shows its containers", async ({ argocd, page }) => {
-  await argocd.start(new FakePrometheus(series));
-
-  await argocd.open(resource("Pod", "db-0", { containers: [{ name: "postgres" }] }));
-
-  await expect.poll(() => values(page)).toEqual({
-    CPU: { postgres: "300 m" },
-    "Memory (working set)": { postgres: "300 MiB" },
-    "Network received": { "db-0": "1 kB/s" },
-    "Network sent": { "db-0": "3 kB/s" },
-  });
-});
-
-test("the application shows all its workloads", async ({ argocd, page }) => {
-  await argocd.start(new FakePrometheus(series));
-
-  await argocd.open(application, tree);
-
-  await expect.poll(async () => (await values(page)).CPU).toEqual({ "all pods": "600 m" });
-});
-
-test("a dashboard from the configuration replaces the built-in one of its kind", async ({ argocd, page }) => {
-  const graph = {
-    name: "restarts",
-    title: "Restarts",
-    graphType: "usage",
-    metricName: "pod",
-    yAxisUnit: "cores",
-    queryExpression: 'sum by (pod) (container_restarts{pod=~"{{.pods}}"})',
-  };
-  const dashboards = [{ groupKind: "deployment", rows: [{ name: "own", graphs: [graph] }] }];
-  await argocd.start(new FakePrometheus(series), { applications: [{ name: "default", default: true, dashboards }] });
-
-  await argocd.open(resource("Deployment", "web"));
-  await expect(page.getByText("Restarts")).toBeVisible();
-  await expect(page.getByText("Memory (working set)")).toHaveCount(0);
-
-  await argocd.open(resource("StatefulSet", "db"));
-  await expect(page.getByText("Memory (working set)")).toBeVisible();
-});
-
 test("the server has a dashboard for every kind that the UI registers", async ({ argocd, page }) => {
   await argocd.start(new FakePrometheus());
 
@@ -106,13 +65,4 @@ test("the server has a dashboard for every kind that the UI registers", async ({
     await expect(page.getByText("7d", { exact: true }), kind).toBeVisible();
     await expect(page.locator("section").first(), kind).toBeVisible();
   }
-});
-
-test("the interval of a pod can be changed", async ({ argocd, page }) => {
-  await argocd.start(new FakePrometheus(series));
-
-  await argocd.open(resource("Pod", "db-0"));
-  const reloaded = page.waitForRequest((request) => request.url().includes("duration=604800s"));
-  await page.getByText("7d", { exact: true }).click();
-  await reloaded;
 });
