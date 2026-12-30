@@ -204,6 +204,7 @@ Besides `{{.namespaces}}` and `{{.pods}}`, their queries can use:
 
 ## Contributing
 
-TODO
+- `make test` runs the tests of the server.
+- `yarn build && yarn test` in `extensions/resource-metrics/resource-metrics-extention/ui` checks in a browser what the Metrics tab shows. The UI and the server are real, Prometheus is a fake with a few series. Run `yarn playwright install chromium` before the first time.
 
 [1]: https://github.com/argoproj-labs/argocd-extension-installer
