@@ -82,12 +82,13 @@ func (pp *PrometheusProvider) init() error {
 
 // executeGraphQuery executes a prometheus query and returns the result.
 func executeGraphQuery(ctx *gin.Context, queryExpression string, query url.Values, duration time.Duration, pp *PrometheusProvider) (model.Value, v1.Warnings, error) {
-	tmpl, err := template.New("query").Parse(queryExpression)
+	// a variable that the browser does not send is empty
+	tmpl, err := template.New("query").Option("missingkey=zero").Parse(queryExpression)
 	if err != nil {
 		return nil, nil, fmt.Errorf("error parsing query template: %s", err)
 	}
 
-	variables, err := queryVariables(query)
+	variables, err := queryVariables(query, queryExpression)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -134,13 +135,19 @@ func (pp *PrometheusProvider) execute(ctx *gin.Context) {
 	if durationStr == "" {
 		durationStr = "1h"
 	}
-	duration, err := time.ParseDuration(durationStr)
+	duration, err := parseDuration(durationStr)
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, "Invalid duration format :"+err.Error())
 		return
 	}
 
-	env := ctx.Request.URL.Query()
+	env, err := queryParameters(ctx.Request)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, err.Error())
+		return
+	}
+	// it can stand outside of quotes, so only the value that was checked may get there
+	env.Set("duration", durationStr)
 
 	dashboard := pp.dashboard(app, groupKind)
 	if dashboard == nil {
