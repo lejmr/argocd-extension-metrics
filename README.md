@@ -192,6 +192,10 @@ A row whose graphs all have `"graphType": "usage"` shows a workload or the whole
 (**Total**) or **By pod**, with a table of the current, average and maximum values. Pods that are already gone,
 for example from an older ReplicaSet, are included.
 
+![Usage graphs of a Deployment as one sum](./docs/images/usage-total.png)
+
+![Usage graphs of a Deployment by pod](./docs/images/usage-by-pod.png)
+
 ```json
 {
   "name": "cpu",
