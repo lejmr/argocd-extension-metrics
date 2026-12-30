@@ -29,6 +29,8 @@ export const Metrics = ({
   const applicationNamespace = application?.metadata?.namespace || "";
   const project = application?.spec?.project || "";
   const uid = application?.metadata?.uid || "";
+  // the server turns it into the {{.namespaces}} and {{.pods}} of the queries
+  const workloads = resource.kind === "Application" ? "" : `${resource.kind}/${namespace}/${resourceName}`;
 
   useEffect(() => {
     getDashBoard({
@@ -121,7 +123,7 @@ export const Metrics = ({
               {row?.graphs?.map((graph: any) => {
                 const url = `/extensions/metrics/api/applications/${applicationName}/groupkinds/${resource.kind.toLowerCase()}/rows/${row.name
                   }/graphs/${graph.name
-                  }?name=${resourceName}.*&namespace=${namespace}&application_name=${applicationName}&project=${project}&uid=${uid}&duration=${duration}`;
+                  }?name=${resourceName}.*&namespace=${namespace}&application_name=${applicationName}&project=${project}&uid=${uid}&duration=${duration}&workloads=${workloads}`;
                 return (
                   <ChartWrapper
                     applicationName={applicationName}

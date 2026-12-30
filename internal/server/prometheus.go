@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"html/template"
 	"net/http"
-	"strings"
+	"net/url"
+	"text/template"
 	"time"
 
 	"github.com/prometheus/common/model"
@@ -79,19 +79,19 @@ func (pp *PrometheusProvider) init() error {
 }
 
 // executeGraphQuery executes a prometheus query and returns the result.
-func executeGraphQuery(ctx *gin.Context, queryExpression string, env map[string][]string, duration time.Duration, pp *PrometheusProvider) (model.Value, v1.Warnings, error) {
+func executeGraphQuery(ctx *gin.Context, queryExpression string, query url.Values, duration time.Duration, pp *PrometheusProvider) (model.Value, v1.Warnings, error) {
 	tmpl, err := template.New("query").Parse(queryExpression)
 	if err != nil {
 		return nil, nil, fmt.Errorf("error parsing query template: %s", err)
 	}
 
-	env1 := make(map[string]string)
-	for k, v := range env {
-		env1[k] = strings.Join(v, ",")
+	variables, err := queryVariables(query)
+	if err != nil {
+		return nil, nil, err
 	}
 
 	buf := new(bytes.Buffer)
-	err = tmpl.Execute(buf, env1)
+	err = tmpl.Execute(buf, variables)
 	if err != nil {
 		return nil, nil, fmt.Errorf("error executing template: %s", err)
 	}
@@ -162,7 +162,7 @@ func (pp *PrometheusProvider) execute(ctx *gin.Context) {
 		result, warnings, err := executeGraphQuery(ctx, graph.QueryExpression, env, duration, pp)
 
 		if err != nil {
-			ctx.JSON(http.StatusBadRequest, err)
+			ctx.JSON(http.StatusBadRequest, err.Error())
 			return
 		}
 		if len(warnings) > 0 {
@@ -190,7 +190,7 @@ func (pp *PrometheusProvider) execute(ctx *gin.Context) {
 					result, warnings, err = executeGraphQuery(ctx, threshold.QueryExpression, env, duration, pp)
 				}
 				if err != nil {
-					ctx.JSON(http.StatusBadRequest, err)
+					ctx.JSON(http.StatusBadRequest, err.Error())
 					return
 				}
 				if len(warnings) > 0 {
