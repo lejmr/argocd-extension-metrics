@@ -161,7 +161,7 @@ After install, edit the `config.json` key of the `argocd-metrics-server-configma
 ```
 
 - `applications[].name` is an Argo CD application name. The entry with `"default": true` is used for every application that does not have its own entry.
-- `groupKind` selects the resource page. Use `pod`, `deployment`, `rollout`, `statefulset`, `daemonset`, `replicaset`, `cronjob`, `job`, or `application`. Those are the only kinds the UI extension registers, and the value must be lowercase. `defaultDashboard`, next to `dashboards`, is used for the kinds that have no dashboard of their own.
+- `groupKind` selects the resource page. Use `pod`, `deployment`, `rollout`, `statefulset`, `daemonset`, `replicaset`, `cronjob`, `job`, or `application`. Those are the only kinds the UI extension registers, and the value must be lowercase. `defaultDashboard`, next to `dashboards`, is used for the kinds that have no dashboard of their own, but not for `application`.
 - `tabs` lists the tab names. Each row's `tab` must be one of them.
 - `graphType` is `line`, `pie`, `anomaly`, or `usage`. See [Usage graphs](#usage-graphs) for the last one.
 - `metricName` is the Prometheus label used as the graph legend. Set it to the label in the query's `by (...)`.
@@ -210,7 +210,8 @@ for example from an older ReplicaSet, are included.
 ```
 
 - `totalQueryExpression` is the query of the **Total** view. Without it there is only the view by pod.
-- `resource` is `cpu` or `memory`. It adds the requests and limits from the manifest of the workload.
+- `resource` is `cpu` or `memory`. It adds the requests and limits from the manifest of the workload. The runs of a CronJob or Job come one after another, so the **Total** of their memory should be the largest pod (`max`), not a sum; the graph names it so.
+- `thresholds`, `colorSchemes` and `valueRounding` are only for the other types of graphs.
 - `yAxisUnit` is `cores`, `bytes` or `bytes/s`; the values are scaled to a readable unit.
 
 Besides `{{.namespaces}}` and `{{.pods}}`, their queries can use:

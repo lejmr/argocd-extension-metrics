@@ -31,13 +31,14 @@ function referenceLines(series: Series[], references: References, peak: number) 
   });
 }
 
-export const UsageChart = ({ graph, by, series, references, data, names, empty, hover, setHover }: {
+export const UsageChart = ({ graph, by, series, references, data, names, error, empty, hover, setHover }: {
   graph: any;
   by: string;
   series: Series[];
   references: References;
   data: UsageData;
   names: string[];
+  error?: string;
   empty: string;
   hover: number | null;
   setHover: (time: number | null) => void;
@@ -97,7 +98,7 @@ export const UsageChart = ({ graph, by, series, references, data, names, empty, 
         <span>{hoverDate ? `${day(hoverDate)} ${clock(hoverDate)}` : ""}</span>
       </header>
       <div ref={ref} className="usage-metrics__plot">
-        {series.length === 0 && <div className="usage-metrics__empty">{empty}</div>}
+        {series.length === 0 && <div className="usage-metrics__empty" role={error ? "alert" : undefined}>{error || empty}</div>}
         {series.length > 0 && width > 0 && (
           <svg
             width={width}

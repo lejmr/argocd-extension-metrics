@@ -133,13 +133,17 @@ func (pp *PrometheusProvider) execute(ctx *gin.Context) {
 	if durationStr == "" {
 		durationStr = "1h"
 	}
-	duration, err := time.ParseDuration(durationStr)
+	duration, err := parseDuration(durationStr)
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, "Invalid duration format :"+err.Error())
 		return
 	}
 
-	env := ctx.Request.URL.Query()
+	env, err := queryParameters(ctx.Request)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, err.Error())
+		return
+	}
 	// it can stand outside of quotes, so only the value that was checked may get there
 	env.Set("duration", durationStr)
 

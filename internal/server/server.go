@@ -107,6 +107,7 @@ func (ms *O11yServer) Run(ctx context.Context) {
 		c.String(http.StatusOK, "healthy")
 	})
 	handler.GET("/api/applications/:application/groupkinds/:groupkind/rows/:row/graphs/:graph", ms.queryMetrics)
+	handler.POST("/api/applications/:application/groupkinds/:groupkind/rows/:row/graphs/:graph", ms.queryMetrics)
 
 	handler.GET("/api/applications/:application/groupkinds/:groupkind/dashboards", ms.dashboardConfig)
 
