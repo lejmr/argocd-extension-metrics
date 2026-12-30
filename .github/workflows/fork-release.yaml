@@ -1,0 +1,50 @@
+# Release of a fork: the image goes to ghcr.io, the UI extension to the GitHub release.
+name: fork-release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+  packages: write
+jobs:
+  release:
+    if: github.repository != 'argoproj-labs/argocd-extension-metrics'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 20
+      - run: make test
+      - name: Build the server
+        run: |
+          for arch in amd64 arm64; do
+            CGO_ENABLED=0 GOARCH=$arch go build -trimpath -ldflags=-s -o image/linux/$arch/metrics-server ./cmd
+          done
+      - name: Build the UI extension
+        run: |
+          yarn --cwd extensions/resource-metrics/resource-metrics-extention/ui install --frozen-lockfile
+          yarn --cwd extensions/resource-metrics/resource-metrics-extention/ui build
+          gzip -nc extensions/resource-metrics/resource-metrics-extention/ui/extension.tar > extension.tar.gz
+          sha256sum extension.tar.gz > extension_checksums.txt
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push the image
+        run: |
+          docker buildx build --platform linux/amd64,linux/arm64 -f release.Dockerfile \
+            --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
+            -t "$IMAGE:$GITHUB_REF_NAME" --push image
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes extension.tar.gz extension_checksums.txt
