@@ -65,12 +65,11 @@ const UsageCharts = ({ application, resource, row, interval, scope }: {
   return (
     <div className="usage-metrics">
       {row.title && <h5>{row.title}</h5>}
-      {canTotal && (
-        <nav>
-          {button("Total", !split, () => setSplit(false))}
-          {button(`By ${graphs[0].metricName}`, split, () => setSplit(true))}
-        </nav>
-      )}
+      {/* also without the buttons it keeps the graphs below the intervals */}
+      <nav>
+        {canTotal && button("Total", !split, () => setSplit(false))}
+        {canTotal && button(`By ${graphs[0].metricName}`, split, () => setSplit(true))}
+      </nav>
       {error && <p role="alert">Metrics could not be loaded: {error}</p>}
       {!data && !error && <p>Loading metrics…</p>}
       {data && view && (
@@ -83,10 +82,11 @@ const UsageCharts = ({ application, resource, row, interval, scope }: {
                 graph={graph}
                 by={total ? "" : graph.metricName}
                 series={view.series[i]}
-                references={total ? timesPods(references, scope.count) : references}
+                references={total ? timesPods(references, scope.batch && graph.resource === "memory" ? 1 : scope.count) : references}
                 data={data}
                 names={view.names}
-empty={empty}
+                error={data.errors[graph.name]}
+                empty={empty}
                 hover={hover}
                 setHover={setHover}
               />

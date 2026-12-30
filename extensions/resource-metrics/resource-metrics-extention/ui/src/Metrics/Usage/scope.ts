@@ -1,5 +1,7 @@
 // Which pods or ingresses belong to the open resource, and what the pods request.
 
+import { INGRESSES, WORKLOADS } from "../../kinds";
+
 export type References = Record<string, Record<string, number | undefined>>;
 
 export interface Scope {
@@ -15,17 +17,6 @@ export interface Scope {
   // how many pods the workload runs now, to add up their requests and limits
   count: number;
 }
-
-const KINDS: Record<string, string[]> = {
-  apps: ["Deployment", "ReplicaSet", "StatefulSet", "DaemonSet"],
-  batch: ["CronJob", "Job"],
-  "argoproj.io": ["Rollout"],
-};
-const INGRESSES: Record<string, string[]> = {
-  Ingress: ["networking.k8s.io", "extensions"],
-  IngressRoute: ["traefik.io", "traefik.containo.us"],
-};
-const WORKLOADS = Object.values(KINDS).flat();
 
 function podCount({ kind, spec, status }: any): number {
   if (kind === "DaemonSet") {
@@ -43,29 +34,35 @@ export function scopeOf(row: any, resource: any, application: any, tree: any): S
 }
 
 function ingressScope(resource: any, application: any, tree: any): Scope | null {
-  const { kind } = resource;
+  const { kind, spec } = resource;
   const { name, namespace } = resource.metadata;
   let ingresses = [`${kind}/${namespace}/${name}`];
   let services: string[] = [];
   if (kind === "Ingress") {
-    services = (resource.spec.rules || [])
+    services = (spec.rules || [])
       .flatMap((rule: any) => rule.http?.paths || [])
       .filter((path: any) => path.backend?.service)
       .map(({ backend: { service } }: any) => `${namespace}/${service.name}/${service.port?.number || service.port?.name || ""}`);
-  } else if (kind === "Application") {
-    if (name !== application.metadata.name) {
-      return null;
-    }
+  } else if (kind === "IngressRoute") {
+    // Traefik counts the only service of a route under the name of the route, and more of them under their own names
+    services = (spec.routes || [])
+      .filter((route: any) => route.services?.length > 1)
+      .flatMap((route: any) => route.services)
+      .filter((service: any) => (service.kind || "Service") === "Service")
+      .map((service: any) => `${service.namespace || namespace}/${service.name}/${service.port || ""}`);
+  } else if (kind === "Application" && name === application.metadata.name) {
     const nodes = tree?.nodes || [];
     ingresses = nodes
       .filter((node: any) => INGRESSES[node.kind]?.includes(node.group))
       .map((node: any) => `${node.kind}/${node.namespace}/${node.name}`);
-    if (ingresses.length === 0) {
-      return null;
-    }
     services = nodes
       .filter((node: any) => node.kind === "Service" && !node.group)
       .map((node: any) => `${node.namespace}/${node.name}`);
+  } else {
+    return null;
+  }
+  if (ingresses.length === 0) {
+    return null;
   }
   return {
     query: { ingresses: ingresses.sort().join(","), services: [...new Set(services)].sort().join(",") },
@@ -89,7 +86,7 @@ function podScope(resource: any, application: any, tree: any): Scope | null {
       count: 1,
     };
   }
-  if (WORKLOADS.includes(kind)) {
+  if (WORKLOADS[kind]) {
     const { template } = kind === "CronJob" ? resource.spec.jobTemplate.spec : resource.spec;
     return {
       query,
@@ -102,10 +99,10 @@ function podScope(resource: any, application: any, tree: any): Scope | null {
   }
   // The application: its workloads, and the pods that no known workload owns.
   // In an app of apps the tab also opens on a child, whose pods are not in this tree.
-  if (name !== application.metadata.name) {
+  if (kind !== "Application" || name !== application.metadata.name) {
     return null;
   }
-  const known = (node: any) => (KINDS[node.group] || []).includes(node.kind);
+  const known = (node: any) => !!node.kind && WORKLOADS[node.kind] === node.group;
   const nodes = (tree?.nodes || []).filter(
     (node: any) => (known(node) || (node.kind === "Pod" && !node.group)) && !(node.parentRefs || []).some(known)
   );
@@ -122,11 +119,12 @@ function podScope(resource: any, application: any, tree: any): Scope | null {
 }
 
 const UNITS: Record<string, number> = {
-  m: 1e-3, k: 1e3, M: 1e6, G: 1e9, T: 1e12, Ki: 1024, Mi: 1024 ** 2, Gi: 1024 ** 3, Ti: 1024 ** 4,
+  n: 1e-9, u: 1e-6, m: 1e-3, k: 1e3, M: 1e6, G: 1e9, T: 1e12, P: 1e15, E: 1e18,
+  Ki: 1024, Mi: 1024 ** 2, Gi: 1024 ** 3, Ti: 1024 ** 4, Pi: 1024 ** 5, Ei: 1024 ** 6,
 };
 
 export function parseQuantity(quantity: string | number): number {
-  const [, value, unit] = /^([0-9.]+(?:[eE][0-9]+)?)(.*)$/.exec(String(quantity)) || [];
+  const [, value, unit] = /^([0-9.]+(?:[eE][+-]?[0-9]+)?)(.*)$/.exec(String(quantity)) || [];
   return Number(value) * (unit ? UNITS[unit] : 1);
 }
 

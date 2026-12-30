@@ -21,7 +21,6 @@ export class FakePrometheus {
   queries: string[] = [];
   // a message for a query that should fail
   fail: (query: string) => string | undefined = () => undefined;
-  unknownFunctions: string[] = [];
   private replies: Array<{ pattern: RegExp; reply: (found: Series[]) => Result[] }> = [];
   private server?: http.Server;
 
@@ -55,10 +54,6 @@ export class FakePrometheus {
   private answer(params: URLSearchParams): [number, unknown] {
     const query = params.get("query") || "";
     this.queries.push(query);
-    const unknown = this.unknownFunctions.find((name) => query.includes(`${name}(`));
-    if (unknown) {
-      return [400, { status: "error", errorType: "bad_data", error: `unknown function with name "${unknown}"` }];
-    }
     const error = this.fail(query);
     if (error) {
       return [422, { status: "error", errorType: "execution", error }];

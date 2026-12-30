@@ -4,4 +4,6 @@ kind: Kustomization
 resources:
 - deployment.yaml
 - service.yaml
+# empty: it keeps the built-in dashboards, and overlays have something to patch
+- configmap.yaml
 

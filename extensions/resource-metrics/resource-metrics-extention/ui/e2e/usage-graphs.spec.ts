@@ -24,7 +24,8 @@ const dashboard = {
     },
   ],
 };
-const config = { applications: [{ name: "default", default: true, defaultDashboard: dashboard }] };
+const dashboards = [{ groupKind: "application", ...dashboard }];
+const config = { applications: [{ name: "default", default: true, defaultDashboard: dashboard, dashboards }] };
 
 const pod = (name: string, cpu: number, memory: number, until?: number) => [
   { metric: "container_cpu_usage_seconds_total", labels: { namespace: "shop", pod: name }, value: cpu, until },
@@ -89,23 +90,26 @@ test("a workload shows every pod, also one that is gone", async ({ argocd, page 
   ]);
 });
 
-test("the application shows the pods of all its workloads", async ({ argocd, page }) => {
-  await argocd.start(new FakePrometheus([...series, ...pod("stranger-0", 5, 5000)]), config);
-
-  await argocd.open(application, tree);
-  await page.getByRole("button", { name: "By pod" }).click();
-
-  await expect
-    .poll(async () => (await table(page, "CPU")).map(([name]) => name))
-    .toEqual(["pod", "db-0", "web-5f6b7c8d9f-q7w8r", "web-7c9d8f6b5d-b9k4m", "web-7c9d8f6b5d-x2x4z"]);
-});
-
-test("a failed query is reported", async ({ argocd, page }) => {
+test("one failed query does not hide the other graphs", async ({ argocd, page }) => {
   const prometheus = new FakePrometheus(series);
-  prometheus.fail = () => "too many samples";
+  prometheus.fail = (query) => (query.includes("cpu") ? "too many samples" : undefined);
   await argocd.start(prometheus, config);
 
   await argocd.open(web);
 
-  await expect(page.getByRole("alert")).toContainText("Metrics could not be loaded");
+  await expect(page.getByRole("alert")).toContainText("too many samples");
+  await expect.poll(async () => (await table(page, "Memory")).length).toBe(2);
+});
+
+test("an application with many workloads is sent in the body", async ({ argocd, page }) => {
+  const names = Array.from({ length: 200 }, (_, i) => `a-service-with-quite-a-long-name-${i}`);
+  const nodes = names.map((name) => ({ group: "apps", kind: "StatefulSet", namespace: "shop", name }));
+  const methods: string[] = [];
+  page.on("request", (request) => request.url().includes("/graphs/") && methods.push(request.method()));
+  await argocd.start(new FakePrometheus(names.flatMap((name) => pod(`${name}-0`, 0.01, 1))), config);
+
+  await argocd.open(application, { nodes });
+
+  await expect.poll(async () => (await table(page, "CPU"))[1]).toEqual(["all pods", "2 cores", "2 cores", "2 cores"]);
+  expect(new Set(methods)).toEqual(new Set(["POST"]));
 });

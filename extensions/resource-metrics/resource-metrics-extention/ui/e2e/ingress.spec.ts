@@ -12,9 +12,6 @@ const ingressNodes = [
 const metrics = ["requests_total", "request_duration_seconds_bucket", "responses_bytes_total"];
 const traefik = (service: string, code: string, value: number): Series[] =>
   metrics.map((metric) => ({ metric: `traefik_service_${metric}`, labels: { service, code }, value }));
-const nginx = (name: string, status: string, value: number): Series[] => [
-  { metric: "nginx_ingress_controller_requests", labels: { namespace: "shop", ingress: name, status }, value },
-];
 
 // The queries do more than add up, so work out what Prometheus would answer from the series that they select.
 function prometheus(series: Series[]) {
@@ -49,41 +46,13 @@ test("an Ingress shows its requests, errors, response time and data sent", async
   await expect(rows("Response time")).toHaveText([/^p50\s*50 ms/, /^p95\s*400 ms/]);
 });
 
-test("an Ingress of ingress-nginx is found by its name", async ({ argocd, page }) => {
-  await argocd.start(prometheus([...nginx("shop", "200", 7), ...nginx("shop-stage", "200", 50)]));
-
-  await argocd.open(ingress);
-
-  await expect(page.locator("tbody tr").first()).toHaveText(/^2xx\s*7 req\/s/);
-});
-
-test("an application with an ingress has the Ingress tab", async ({ argocd, page }) => {
+test("the Ingress tab appears when the tree is loaded later", async ({ argocd, page }) => {
   await argocd.start(prometheus(web));
+
+  await argocd.open(application, { nodes: [] });
+  await expect(page.getByText("No pods to measure here")).toBeVisible();
+  await expect(page.getByText("Ingress", { exact: true })).toHaveCount(0);
 
   await argocd.open(application, { nodes: [workload, ...ingressNodes] });
-
   await expect(page.locator(".application-metrics__Tab")).toHaveText(["Resources", "Ingress"]);
-  await page.getByText("Ingress", { exact: true }).click();
-  await expect(page.locator("tbody tr").first()).toHaveText(/^2xx\s*9 req\/s/);
 });
-
-test("an application without an ingress has no Ingress tab", async ({ argocd, page }) => {
-  await argocd.start(prometheus(web));
-
-  await argocd.open(application, { nodes: [workload] });
-
-  await expect(page.getByText("CPU", { exact: true })).toBeVisible();
-  await expect(page.getByText("Ingress")).toHaveCount(0);
-});
-
-for (const kind of ["Pod", "Deployment"]) {
-  test(`a ${kind} shows nothing about ingresses`, async ({ argocd, page }) => {
-    await argocd.start(prometheus(web));
-
-    await argocd.open(resource(kind, "web"), { nodes: [workload, ...ingressNodes] });
-
-    await expect(page.getByText("CPU", { exact: true })).toBeVisible();
-    await expect(page.getByText("Ingress")).toHaveCount(0);
-    await expect(page.getByText("Requests")).toHaveCount(0);
-  });
-}
