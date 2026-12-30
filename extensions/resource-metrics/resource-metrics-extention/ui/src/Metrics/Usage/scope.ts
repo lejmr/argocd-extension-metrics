@@ -57,7 +57,7 @@ export function scopeOf(resource: any, application: any, tree: any): Scope | nul
   if (name !== application.metadata.name) {
     return null;
   }
-  const known = (node: any) => !!node.kind && WORKLOADS[node.kind] === node.group;
+  const known = (node: any) => !!WORKLOADS[node.kind] && WORKLOADS[node.kind] === node.group;
   const nodes = (tree?.nodes || []).filter(
     (node: any) => (known(node) || (node.kind === "Pod" && !node.group)) && !(node.parentRefs || []).some(known)
   );
