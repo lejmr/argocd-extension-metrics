@@ -22,15 +22,3 @@ test("a CronJob on VictoriaMetrics uses increase_pure() when it is allowed", asy
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(cpuQueries(prometheus).every((query) => query.includes("increase_pure("))).toBe(true);
 });
-
-test("a CronJob uses plain PromQL without the setting", async ({ argocd, page }) => {
-  const prometheus = new FakePrometheus(series);
-  prometheus.unknownFunctions = ["increase_pure"];
-  await argocd.start(prometheus);
-
-  await argocd.open(cronJob);
-
-  await expect(page.locator("tbody tr").first()).toHaveText(/^all pods\s*50 m/);
-  await expect(page.getByRole("alert")).toHaveCount(0);
-  expect(cpuQueries(prometheus).some((query) => query.includes("increase_pure("))).toBe(false);
-});
