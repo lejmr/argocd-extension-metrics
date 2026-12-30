@@ -161,12 +161,16 @@ After install, edit the `config.json` key of the `argocd-metrics-server-configma
 ```
 
 - `applications[].name` is an Argo CD application name. The entry with `"default": true` is used for every application that does not have its own entry.
-- `groupKind` selects the resource page. Use `pod`, `deployment`, or `rollout`. Those are the only kinds the UI extension registers, and the value must be lowercase.
+- `groupKind` selects the resource page. Use `pod`, `deployment`, `rollout`, `statefulset`, `daemonset`, `replicaset`, `cronjob`, or `job`. Those are the only kinds the UI extension registers, and the value must be lowercase. `defaultDashboard`, next to `dashboards`, is used for the kinds that have no dashboard of their own.
 - `tabs` lists the tab names. Each row's `tab` must be one of them.
 - `graphType` is `line`, `pie`, or `anomaly`.
 - `metricName` is the Prometheus label used as the graph legend. Set it to the label in the query's `by (...)`.
 - `queryExpression` is PromQL. `{{.name}}`, `{{.namespace}}`, `{{.application_name}}`, `{{.project}}`, and `{{.duration}}` are filled in from the resource being viewed. `{{.name}}` is the resource name plus `.*`.
 - `provider.address` is the Prometheus URL reachable from the metrics server.
+
+A StatefulSet with such a dashboard for the CPU and memory:
+
+![Metrics tab of a StatefulSet](./docs/images/statefulset.png)
 
 The server reads `config.json` once at startup. The install manifest also mounts that file with `subPath`, so Kubernetes will not refresh it in a running container. After editing the ConfigMap, roll the server:
 
