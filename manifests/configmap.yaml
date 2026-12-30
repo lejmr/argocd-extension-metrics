@@ -10,6 +10,52 @@ data:
         {
           "name": "default",
           "default": true,
+          "defaultDashboard": {
+            "tabs": [
+              "Golden Signal"
+            ],
+            "rows": [
+              {
+                "name": "pod",
+                "title": "Pods",
+                "tab": "Golden Signal",
+                "graphs": [
+                  {
+                    "name": "pod_cpu_line",
+                    "title": "CPU",
+                    "description": "",
+                    "graphType": "line",
+                    "metricName": "pod",
+                    "queryExpression": "sum(rate(container_cpu_usage_seconds_total{namespace=~\"{{.namespaces}}\", pod=~\"{{.pods}}\", image!=\"\", container!=\"POD\", container!=\"\", container_name!=\"POD\"}[5m])) by (pod)"
+                  },
+                  {
+                    "name": "pod_cpu_pie",
+                    "title": "CPU Avg",
+                    "description": "",
+                    "graphType": "pie",
+                    "metricName": "pod",
+                    "queryExpression": "sum(rate(container_cpu_usage_seconds_total{namespace=~\"{{.namespaces}}\", pod=~\"{{.pods}}\", container!=\"POD\", image!=\"\", container!=\"\", container_name!=\"POD\"}[5m])) by (pod)"
+                  },
+                  {
+                    "name": "pod_memory_line",
+                    "title": "Memory",
+                    "description": "",
+                    "graphType": "line",
+                    "metricName": "pod",
+                    "queryExpression": "sum(rate(container_memory_usage_bytes{namespace=~\"{{.namespaces}}\", pod=~\"{{.pods}}\", container!=\"POD\", image!=\"\", container!=\"\", container_name!=\"POD\"}[5m])) by (pod)"
+                  },
+                  {
+                    "name": "pod_memory_pie",
+                    "title": "Mem Avg",
+                    "description": "",
+                    "graphType": "pie",
+                    "metricName": "pod",
+                    "queryExpression": "sum(rate(container_memory_usage_bytes{namespace=~\"{{.namespaces}}\", pod=~\"{{.pods}}\", container!=\"POD\", image!=\"\", container!=\"\", container_name!=\"POD\"}[5m])) by (pod)"
+                  }
+                ]
+              }
+            ]
+          },
           "dashboards": [
             {
               "groupKind": "pod",
