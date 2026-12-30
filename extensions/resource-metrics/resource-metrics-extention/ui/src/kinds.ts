@@ -19,5 +19,6 @@ export const REGISTERED: Array<{ group: string; kind: string }> = [
   ...Object.entries(WORKLOADS).map(([kind, group]) => ({ group, kind })),
   ...Object.entries(INGRESSES).flatMap(([kind, groups]) => groups.map((group) => ({ group, kind }))),
   { group: "", kind: "Pod" },
+  { group: "", kind: "PersistentVolumeClaim" },
   { group: "argoproj.io", kind: "Application" },
 ];

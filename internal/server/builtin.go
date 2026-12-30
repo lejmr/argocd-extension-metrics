@@ -6,7 +6,7 @@ import (
 )
 
 // The dashboards that work without any configuration. They need only what
-// Prometheus usually has: the cAdvisor metrics of the kubelets and the metrics of ingress-nginx or Traefik.
+// Prometheus usually has: the metrics of the kubelets with their cAdvisor and of ingress-nginx or Traefik.
 
 var ingressKinds = []string{"ingress", "ingressroute"}
 
@@ -19,26 +19,28 @@ const (
 	applicationKind = "application"
 )
 
-// builtinDashboard returns nil for a kind that has neither pods nor an ingress.
+// builtinDashboard returns nil for a kind that has no pods, requests or volume.
 func builtinDashboard(groupKind string) *Dashboard {
 	dash := &Dashboard{Name: "builtin", GroupKind: groupKind, Intervals: builtinIntervals}
 	switch _, hasPods := podNames[groupKind]; {
 	case groupKind == applicationKind:
-		// the UI leaves out the second tab when the application has no ingress
-		dash.Tabs, dash.Rows = inTab(resourcesTab, []*Row{resourcesRow(groupKind)})
+		// the UI leaves out the second tab when the application has no ingress, and the volumes when there are none
+		dash.Tabs, dash.Rows = inTab(resourcesTab, []*Row{resourcesRow(groupKind), volumesRow()})
 		names, rows := inTab(ingressTab, []*Row{ingressRow()})
 		dash.Tabs, dash.Rows = append(dash.Tabs, names...), append(dash.Rows, rows...)
 	case slices.Contains(ingressKinds, groupKind):
 		dash.Rows = []*Row{ingressRow()}
+	case groupKind == claimKind:
+		dash.Rows = []*Row{volumesRow()}
 	case hasPods:
-		dash.Rows = []*Row{resourcesRow(groupKind)}
+		dash.Rows = []*Row{resourcesRow(groupKind), volumesRow()}
 	default:
 		return nil
 	}
 	return dash
 }
 
-// resourcesRow shows CPU, memory and network: of a pod by its containers, of anything else as one sum or by pod.
+// resourcesRow shows CPU, memory, network and disk: of a pod by its containers, of anything else as one sum or by pod.
 func resourcesRow(groupKind string) *Row {
 	const pods = `namespace=~"{{.namespaces}}",pod=~"{{.pods}}"`
 	// without the totals of the pod and its sandbox
@@ -70,6 +72,13 @@ func resourcesRow(groupKind string) *Row {
 		all := func(expression string) string { return expression }
 		return func(label string) string { return perSecond(metric+"{"+pods+"}", label, all) }
 	}
+	disk := func(metric string) func(string) string {
+		// one series for every device
+		each := func(expression string) string {
+			return "max by (namespace, pod, container, device) (" + expression + ")"
+		}
+		return func(label string) string { return perSecond(metric+"{"+containers+"}", label, each) }
+	}
 	memory := graph("memory", "Memory (working set)", "bytes", label, func(label string) string {
 		return memoryLevel("container_memory_working_set_bytes{"+containers+"}", label)
 	})
@@ -82,6 +91,8 @@ func resourcesRow(groupKind string) *Row {
 			// the network counters belong to the pod, not to a container
 			graph("network_received", "Network received", "bytes/s", "pod", network("container_network_receive_bytes_total")),
 			graph("network_sent", "Network sent", "bytes/s", "pod", network("container_network_transmit_bytes_total")),
+			graph("disk_read", "Disk read", "bytes/s", label, disk("container_fs_reads_bytes_total")),
+			graph("disk_written", "Disk written", "bytes/s", label, disk("container_fs_writes_bytes_total")),
 		},
 	}
 }

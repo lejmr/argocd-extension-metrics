@@ -95,7 +95,7 @@ func queryVariables(query url.Values, expression string) (map[string]string, err
 		}
 	}
 	// computed below, a client must not set them
-	for _, key := range []string{"namespaces", "pods", "ingressNamespaces", "traefikServices"} {
+	for _, key := range []string{"namespaces", "pods", "ingressNamespaces", "traefikServices", "claimNamespaces"} {
 		delete(variables, key)
 	}
 	if usesPods.MatchString(expression) {
@@ -110,6 +110,11 @@ func queryVariables(query url.Values, expression string) (map[string]string, err
 		variables["namespaces"], variables["pods"] = namespaces, pods
 	}
 	selectors, err := ingressSelectors(query.Get("ingresses"), query.Get("services"))
+	if err != nil {
+		return nil, err
+	}
+	maps.Copy(variables, selectors)
+	selectors, err = claimSelectors(query.Get("claims"))
 	if err != nil {
 		return nil, err
 	}

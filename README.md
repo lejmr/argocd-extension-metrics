@@ -26,7 +26,7 @@ cd argocd-extension-metrics
 kustomize build ./manifests | kubectl apply -f -
 ```
 
-There is nothing to configure: the CPU, memory and network of every pod, workload and application come from
+There is nothing to configure: the CPU, memory, network and disk traffic of every pod, workload and application come from
 the cAdvisor metrics that Prometheus reads from the kubelets. The server expects Prometheus at
 `http://prometheus-operated.monitoring.svc.cluster.local:9090`. If yours is elsewhere, change
 `-prometheus-address` in `manifests/deployment.yaml`. A server with the same API, such as VictoriaMetrics or Thanos, works, too.
@@ -36,6 +36,15 @@ This is a whole application, as one sum and by pod:
 ![Built-in dashboard of an application](./docs/images/application.png)
 
 ![Built-in dashboard of an application by pod](./docs/images/application-by-pod.png)
+
+The metrics follow the owners of the objects that Argo CD knows: a volume counts for its pod, the pod for its workload,
+and the workload for the application.
+
+![Disk and volumes of a StatefulSet](./docs/images/disk.png)
+
+A resource with a PersistentVolumeClaim, and the claim itself, also show how full its volumes are. It needs Prometheus to scrape
+`/metrics` of the kubelets, as the Prometheus operator does. The kubelet measures the volumes of most storage drivers, but
+not those of the type `hostPath`; they have no data here.
 
 An Ingress, a Traefik IngressRoute and an application that has one of them also show an **Ingress** tab with the number of requests,
 the share of errors, the response time and the data sent. It needs Prometheus to scrape ingress-nginx or Traefik.
@@ -182,7 +191,7 @@ To replace the built-in dashboard of a kind with your own, put it into `config.j
 ```
 
 - `applications[].name` is an Argo CD application name. The entry with `"default": true` is used for every application that does not have its own entry.
-- `groupKind` selects the resource page. Use `pod`, `deployment`, `rollout`, `statefulset`, `daemonset`, `replicaset`, `cronjob`, `job`, `ingress`, `ingressroute`, or `application`. Those are the only kinds the UI extension registers, and the value must be lowercase. `defaultDashboard`, next to `dashboards`, is used for the kinds that have no dashboard of their own, but not for `application`, `ingress` and `ingressroute`. Without both, a kind keeps its built-in dashboard.
+- `groupKind` selects the resource page. Use `pod`, `deployment`, `rollout`, `statefulset`, `daemonset`, `replicaset`, `cronjob`, `job`, `persistentvolumeclaim`, `ingress`, `ingressroute`, or `application`. Those are the only kinds the UI extension registers, and the value must be lowercase. `defaultDashboard`, next to `dashboards`, is used for the kinds that have no dashboard of their own, but not for `application`, `persistentvolumeclaim`, `ingress` and `ingressroute`. Without both, a kind keeps its built-in dashboard.
 - `tabs` lists the tab names. Each row's `tab` must be one of them.
 - `graphType` is `line`, `pie`, `anomaly`, or `usage`. See [Usage graphs](#usage-graphs) for the last one.
 - `metricName` is the Prometheus label used as the graph legend. Set it to the label in the query's `by (...)`.
@@ -247,6 +256,7 @@ A tab like this, here with a second graph:
 - A graph is a [usage graph](#usage-graphs) unless it has another `graphType`.
 - `title` of a row is optional.
 - With `"scope": "ingress"` a row is about the ingresses of the resource. Its queries can use `{{.ingressNamespaces}}` and `{{.ingresses}}` for the labels of ingress-nginx, and `{{.traefikServices}}` for the label `service` of Traefik. The Prometheus operator renames `namespace` and `service` of the controllers to `exported_namespace` and `exported_service`.
+- With `"scope": "volumes"` a row is about the volumes of the resource. Its queries can use `{{.claimNamespaces}}` and `{{.claims}}` for the labels `namespace` and `persistentvolumeclaim`.
 
 ### Usage graphs
 
