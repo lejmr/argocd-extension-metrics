@@ -26,6 +26,9 @@ func prepareTabs(tabs []*Tab) error {
 		}
 		for k, kind := range tab.Kinds {
 			tab.Kinds[k] = strings.ToLower(kind)
+			if _, ok := podNames[tab.Kinds[k]]; !ok && tab.Kinds[k] != applicationKind {
+				return fmt.Errorf("tab %q: the UI extension is not on the page of the kind %q", tab.Name, kind)
+			}
 		}
 		for j, row := range tab.Rows {
 			// the names are only a path to the query, so they must not meet those of another tab
@@ -66,7 +69,10 @@ func withTabs(dash *Dashboard, groupKind string, tabs []*Tab) *Dashboard {
 	}
 	for _, tab := range added {
 		names, rows := inTab(tab.Name, tab.Rows)
-		result.Tabs = append(result.Tabs, names...)
+		// a tab with the name of another one adds its rows to it
+		if !slices.Contains(result.Tabs, tab.Name) {
+			result.Tabs = append(result.Tabs, names...)
+		}
 		result.Rows = append(result.Rows, rows...)
 	}
 	return &result

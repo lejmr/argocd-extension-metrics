@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -32,6 +33,31 @@ func TestAddResolution(t *testing.T) {
 		addResolution(variables, test.step, model.Duration(test.scrape))
 		assert.Equal(t, test.window, variables["window"])
 	}
+}
+
+func TestParseDuration(t *testing.T) {
+	for value, want := range map[string]time.Duration{"1h": time.Hour, "1h30m": 90 * time.Minute, "7d": 7 * 24 * time.Hour} {
+		got, err := parseDuration(value)
+		require.NoError(t, err)
+		assert.Equal(t, want, got)
+	}
+	_, err := parseDuration("1h]) or vector(1")
+	assert.Error(t, err)
+}
+
+func TestQueryParameters(t *testing.T) {
+	request := httptest.NewRequest(http.MethodPost, "/?project=default", strings.NewReader("workloads=Pod/a/web&project=other"))
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	parameters, err := queryParameters(request)
+	require.NoError(t, err)
+	assert.Equal(t, "Pod/a/web", parameters.Get("workloads"))
+	assert.Equal(t, []string{"default"}, parameters["project"])
+}
+
+func TestDefaultDashboard(t *testing.T) {
+	app := Application{DefaultDashboard: &Dashboard{}}
+	assert.NotNil(t, app.getDashBoard("job"))
+	assert.Nil(t, app.getDashBoard("application"))
 }
 
 func TestQueryRange(t *testing.T) {

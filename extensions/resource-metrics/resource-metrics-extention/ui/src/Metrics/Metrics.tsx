@@ -6,6 +6,17 @@ import ChartWrapper from "./Chart/ChartWrapper";
 import "./Metrics.scss";
 import { getDashBoard } from "./client";
 import Usage from "./Usage/Usage";
+import { scopeOf } from "./Usage/scope";
+
+const isUsage = (graph: any) => graph.graphType === "usage";
+
+// Usage graphs share their data and are drawn together, so a row that mixes them with others becomes two.
+const separateUsage = (row: any) => {
+  const usage = row.graphs?.filter(isUsage) || [];
+  return usage.length === 0 || usage.length === row.graphs.length
+    ? [row]
+    : [{ ...row, graphs: row.graphs.filter((graph: any) => !isUsage(graph)) }, { ...row, title: "", graphs: usage }];
+};
 
 export const Metrics = ({
   application,
@@ -32,7 +43,7 @@ export const Metrics = ({
   const project = application?.spec?.project || "";
   const uid = application?.metadata?.uid || "";
   // the server turns it into the {{.namespaces}} and {{.pods}} of the queries
-  const workloads = resource.kind === "Application" ? "" : `${resource.kind}/${namespace}/${resourceName}`;
+  const workloads = scopeOf(resource, application, tree)?.query.workloads || "";
 
   useEffect(() => {
     getDashBoard({
@@ -50,7 +61,7 @@ export const Metrics = ({
       .then((data: any) => {
         setIsLoading(false);
         setHasMetrics(true);
-        setDashboard(data);
+        setDashboard({ ...data, rows: data?.rows?.flatMap(separateUsage) });
         setIntervals(data?.intervals || []);
         if (data?.tabs?.length) {
           setSelectedTab(data.tabs[0]);
@@ -117,7 +128,7 @@ export const Metrics = ({
         ) {
           return <></>;
         }
-        if (row?.graphs?.length && row.graphs.every((graph: any) => graph.graphType === "usage")) {
+        if (row?.graphs?.length && row.graphs.every(isUsage)) {
           return (
             <Usage
               key={row.name}
@@ -138,7 +149,7 @@ export const Metrics = ({
               {row?.graphs?.map((graph: any) => {
                 const url = `/extensions/metrics/api/applications/${applicationName}/groupkinds/${resource.kind.toLowerCase()}/rows/${row.name
                   }/graphs/${graph.name
-                  }?name=${resourceName}.*&namespace=${namespace}&application_name=${applicationName}&project=${project}&uid=${uid}&duration=${duration}&workloads=${workloads}`;
+                  }?name=${resourceName || applicationName}.*&namespace=${namespace}&application_name=${applicationName}&project=${project}&uid=${uid}&duration=${duration}&workloads=${workloads}`;
                 return (
                   <ChartWrapper
                     applicationName={applicationName}

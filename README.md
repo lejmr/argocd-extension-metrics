@@ -39,6 +39,9 @@ This is a whole application, as one sum and by pod:
 
 ### Install UI extension
 
+The extension and the server belong together: install both from the same release. An older extension does not know
+the built-in dashboards.
+
 The UI extension needs to be installed by mounting the React component
 in Argo CD API server. This process can be automated by using the
 [argocd-extension-installer][1]. This installation method will run an
@@ -122,7 +125,7 @@ extension.config: |-
 
 ## Configuration
 
-To replace the built-in dashboard of a kind with your own, create the ConfigMap `argocd-metrics-server-configmap` with the key `config.json`; `manifests/example-configmap.yaml` is an example. A graph shows "Metric unavailable" when its query does not match anything in Prometheus.
+To replace the built-in dashboard of a kind with your own, put it into `config.json` in the ConfigMap `argocd-metrics-server-configmap`; `manifests/example-configmap.yaml` is an example. A graph shows "Metric unavailable" when its query does not match anything in Prometheus.
 
 ```json
 {
@@ -165,11 +168,11 @@ To replace the built-in dashboard of a kind with your own, create the ConfigMap 
 ```
 
 - `applications[].name` is an Argo CD application name. The entry with `"default": true` is used for every application that does not have its own entry.
-- `groupKind` selects the resource page. Use `pod`, `deployment`, `rollout`, `statefulset`, `daemonset`, `replicaset`, `cronjob`, `job`, or `application`. Those are the only kinds the UI extension registers, and the value must be lowercase. `defaultDashboard`, next to `dashboards`, is used for the kinds that have no dashboard of their own. Without both, a kind keeps its built-in dashboard.
+- `groupKind` selects the resource page. Use `pod`, `deployment`, `rollout`, `statefulset`, `daemonset`, `replicaset`, `cronjob`, `job`, or `application`. Those are the only kinds the UI extension registers, and the value must be lowercase. `defaultDashboard`, next to `dashboards`, is used for the kinds that have no dashboard of their own, but not for `application`. Without both, a kind keeps its built-in dashboard.
 - `tabs` lists the tab names. Each row's `tab` must be one of them.
 - `graphType` is `line`, `pie`, `anomaly`, or `usage`. See [Usage graphs](#usage-graphs) for the last one.
 - `metricName` is the Prometheus label used as the graph legend. Set it to the label in the query's `by (...)`.
-- `queryExpression` is PromQL. `{{.name}}`, `{{.namespace}}`, `{{.application_name}}`, `{{.project}}`, and `{{.duration}}` are filled in from the resource being viewed. `{{.name}}` is the resource name plus `.*`. `{{.pods}}` and `{{.namespaces}}` are regular expressions that match only the pods of the resource, including the ones that are already gone: the pods of `web-stage` do not show up under `web`. Use them instead of `{{.name}}` for metrics with a `pod` label.
+- `queryExpression` is PromQL. `{{.name}}`, `{{.namespace}}`, `{{.application_name}}`, `{{.project}}`, and `{{.duration}}` are filled in from the resource being viewed. `{{.name}}` is the resource name plus `.*`. `{{.pods}}` and `{{.namespaces}}` are regular expressions that match only the pods of the resource, including the ones that are already gone: the pods of `web-stage` do not show up under `web`. Use them instead of `{{.name}}` for metrics with a `pod` label. They follow the names that Kubernetes gives to pods, they do not ask Argo CD: with workloads from several namespaces, a pod with a matching name in any of these namespaces counts. A value from the browser must not contain `'` or a backtick.
 - `provider.address` is the Prometheus URL reachable from the metrics server. Without it, `-prometheus-address` is used.
 
 A StatefulSet with such a dashboard for the CPU and memory:
@@ -225,6 +228,7 @@ A tab like this, here with a second graph:
 ![Own tab next to the built-in one](./docs/images/own-tab.png)
 
 - `kinds` are the same values as `groupKind`. Without them the tab is shown everywhere.
+- A tab with the name of another one, also of the built-in `Resources`, adds its rows to it.
 - A graph is a [usage graph](#usage-graphs) unless it has another `graphType`.
 - `title` of a row is optional.
 
@@ -252,7 +256,8 @@ for example from an older ReplicaSet, are included.
 ```
 
 - `totalQueryExpression` is the query of the **Total** view. Without it there is only the view by pod.
-- `resource` is `cpu` or `memory`. It adds the requests and limits from the manifest of the workload.
+- `resource` is `cpu` or `memory`. It adds the requests and limits from the manifest of the workload. The runs of a CronJob or Job come one after another, so the **Total** of their memory should be the largest pod (`max`), not a sum; the graph names it so.
+- `thresholds`, `colorSchemes` and `valueRounding` are only for the other types of graphs.
 - `yAxisUnit` is `cores`, `bytes` or `bytes/s`; the values are scaled to a readable unit.
 
 Besides `{{.namespaces}}` and `{{.pods}}`, their queries can use:
@@ -262,7 +267,7 @@ Besides `{{.namespaces}}` and `{{.pods}}`, their queries can use:
 
 ## Contributing
 
-- `make test` runs the tests of the server.
+- `make test` runs the tests of the server, and the built-in queries in the query engine of Prometheus (`test/promql`).
 - `yarn build && yarn test` in `extensions/resource-metrics/resource-metrics-extention/ui` checks in a browser what the Metrics tab shows. The UI and the server are real, Prometheus is a fake with a few series. Run `yarn playwright install chromium` before the first time.
 
 [1]: https://github.com/argoproj-labs/argocd-extension-installer

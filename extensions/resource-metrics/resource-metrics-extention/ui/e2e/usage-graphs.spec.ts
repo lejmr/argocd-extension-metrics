@@ -24,7 +24,8 @@ const dashboard = {
     },
   ],
 };
-const config = { applications: [{ name: "default", default: true, defaultDashboard: dashboard }] };
+const dashboards = [{ groupKind: "application", ...dashboard }];
+const config = { applications: [{ name: "default", default: true, defaultDashboard: dashboard, dashboards }] };
 
 const pod = (name: string, cpu: number, memory: number, until?: number) => [
   { metric: "container_cpu_usage_seconds_total", labels: { namespace: "shop", pod: name }, value: cpu, until },
@@ -100,12 +101,71 @@ test("the application shows the pods of all its workloads", async ({ argocd, pag
     .toEqual(["pod", "db-0", "web-5f6b7c8d9f-q7w8r", "web-7c9d8f6b5d-b9k4m", "web-7c9d8f6b5d-x2x4z"]);
 });
 
-test("a failed query is reported", async ({ argocd, page }) => {
+test("a failed query is reported with its reason", async ({ argocd, page }) => {
   const prometheus = new FakePrometheus(series);
   prometheus.fail = () => "too many samples";
   await argocd.start(prometheus, config);
 
   await argocd.open(web);
 
-  await expect(page.getByRole("alert")).toContainText("Metrics could not be loaded");
+  await expect(page.getByRole("alert")).toContainText("too many samples");
+});
+
+test("one failed query does not hide the other graphs", async ({ argocd, page }) => {
+  const prometheus = new FakePrometheus(series);
+  prometheus.fail = (query) => (query.includes("cpu") ? "too many samples" : undefined);
+  await argocd.start(prometheus, config);
+
+  await argocd.open(web);
+
+  await expect(page.getByRole("alert")).toContainText("too many samples");
+  await expect.poll(async () => (await table(page, "Memory")).length).toBe(2);
+});
+
+test("the memory of a job is not multiplied, its processor is", async ({ argocd, page }) => {
+  const job = resource("Job", "load", { parallelism: 2, template: web.spec.template });
+  await argocd.start(new FakePrometheus([...pod("load-x2x4z", 0.1, 100)]), config);
+
+  await argocd.open(job);
+
+  await expect.poll(async () => (await table(page, "Memory"))[1]).toEqual(["largest pod", "100 MiB", "100 MiB", "100 MiB", "128 MiB", "256 MiB"]);
+  expect((await table(page, "CPU"))[1]).toEqual(["all pods", "100 m", "100 m", "100 m", "200 m"]);
+});
+
+test("an application with many workloads is sent in the body", async ({ argocd, page }) => {
+  const names = Array.from({ length: 200 }, (_, i) => `a-service-with-quite-a-long-name-${i}`);
+  const nodes = names.map((name) => ({ group: "apps", kind: "StatefulSet", namespace: "shop", name }));
+  const methods: string[] = [];
+  page.on("request", (request) => request.url().includes("/graphs/") && methods.push(request.method()));
+  await argocd.start(new FakePrometheus(names.flatMap((name) => pod(`${name}-0`, 0.01, 1))), config);
+
+  await argocd.open(application, { nodes });
+
+  await expect.poll(async () => (await table(page, "CPU"))[1]).toEqual(["all pods", "2 cores", "2 cores", "2 cores"]);
+  expect(new Set(methods)).toEqual(new Set(["POST"]));
+});
+
+test("a row can mix usage graphs with others, and the interval can be changed", async ({ argocd, page }) => {
+  const line = { ...dashboard.rows[0].graphs[0], name: "line", title: "Line", graphType: "line" };
+  const mixed = { intervals: ["1h", "6h"], rows: [{ name: "usage", graphs: [line, { ...dashboard.rows[0].graphs[0], totalQueryExpression: "" }] }] };
+  await argocd.start(new FakePrometheus(series), { applications: [{ default: true, defaultDashboard: mixed }] });
+
+  await argocd.open(web);
+  await expect(page.locator(".recharts-line")).toHaveCount(3);
+  await expect(page.locator("section")).toHaveCount(1);
+
+  const reloaded = page.waitForRequest((request) => request.url().includes("duration=21600s"));
+  await page.getByText("6h", { exact: true }).click();
+  await reloaded;
+});
+
+test("a default dashboard is not used for an application", async ({ argocd, page }) => {
+  const titled = { ...dashboard, rows: [{ name: "usage", graphs: [{ ...dashboard.rows[0].graphs[0], title: "Of one workload" }] }] };
+  await argocd.start(new FakePrometheus(series), { applications: [{ default: true, defaultDashboard: titled }] });
+
+  await argocd.open(web);
+  await expect(page.getByText("Of one workload")).toBeVisible();
+  await argocd.open(application, tree);
+  await expect(page.locator("section").first()).toBeVisible();
+  await expect(page.getByText("Of one workload")).toHaveCount(0);
 });

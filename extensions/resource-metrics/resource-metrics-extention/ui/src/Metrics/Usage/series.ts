@@ -12,25 +12,40 @@ export interface UsageData {
   step: number;
   // by the name of the graph
   series: Record<string, Series[]>;
+  errors: Record<string, string>;
 }
 
 export const MAX_SERIES = 8;
 export const OTHER = "other";
 export const TOTAL = "all pods";
+// The runs of a job come one after another, so their memory is not added up.
+export const LARGEST = "largest pod";
 
 const STEPS = [30, 60, 120, 300, 600, 1800, 3600, 7200, 21600];
 const MAX_POINTS = 350;
 
-// "90m", "6h" or "7d" in seconds
+// Proxies such as nginx accept 8 kB by default, and the headers with the cookie are not far from it.
+const MAX_QUERY = 4000;
+
+// "90m", "1h30m" or "7d" in seconds
 export function parseInterval(interval: string): number {
   const units: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86400, w: 604800 };
-  const [, value, unit] = /^([0-9]+)([smhdw])$/.exec(interval) || [];
-  return value ? Number(value) * units[unit] : 3600;
+  if (!/^([0-9.]+[smhdw])+$/.test(interval)) {
+    throw new Error(`unknown interval "${interval}"`);
+  }
+  return [...interval.matchAll(/([0-9.]+)([smhdw])/g)].reduce((sum, [, value, unit]) => sum + Number(value) * units[unit], 0);
 }
 
 export function stepFor(seconds: number): number {
   // 120, 180, 288 and 336 points for 1h, 6h, 24h and 7d
   return STEPS.find((step) => seconds / step <= MAX_POINTS) || STEPS[STEPS.length - 1];
+}
+
+// The server answers with a JSON string or {"error": "..."}, a proxy in front of it with anything.
+async function reasonOf(response: Response): Promise<string> {
+  const answer = await response.json().catch((): null => null);
+  const reason = typeof answer === "string" ? answer : answer?.error;
+  return reason || `the server answered ${response.status} ${response.statusText}`;
 }
 
 export async function loadUsage(
@@ -48,7 +63,6 @@ export async function loadUsage(
   const query = new URLSearchParams({
     application_name: applicationName,
     project,
-    workloads: scope.workloads.join(","),
     duration: `${seconds}s`,
     step: `${step}s`,
     end: String(end),
@@ -59,18 +73,26 @@ export async function loadUsage(
   if (scope.batch) {
     query.set("batch", "true");
   }
-  const headers = getHeaders({ applicationName, applicationNamespace: application.metadata.namespace, project });
+  const headers: Record<string, string> = getHeaders({ applicationName, applicationNamespace: application.metadata.namespace, project });
+  // the workloads of a large application do not fit into a URL
+  const selection = new URLSearchParams(scope.query);
+  const post = `${query}&${selection}`.length > MAX_QUERY;
+  const parameters = post ? `${query}` : `${query}&${selection}`;
+  const request = post ? { method: "POST", body: selection, signal, headers } : { signal, headers };
+  const errors: Record<string, string> = {};
   const results = await Promise.all(
     graphs.map(async (graph) => {
       const response = await fetch(
-        `/extensions/metrics/api/applications/${applicationName}/groupkinds/${resource.kind.toLowerCase()}/rows/${rowName}/graphs/${graph.name}?${query}`,
-        { signal, headers }
+        `/extensions/metrics/api/applications/${applicationName}/groupkinds/${resource.kind.toLowerCase()}/rows/${rowName}/graphs/${graph.name}?${parameters}`,
+        request
       );
       if (!response.ok) {
-        throw new Error(`the server answered ${response.status} ${response.statusText}`);
+        errors[graph.name] = await reasonOf(response);
+        return [];
       }
+      const nameless = scope.batch && graph.resource === "memory" ? LARGEST : TOTAL;
       return ((await response.json()).data || []).map(({ metric, values }: any): Series => ({
-        name: metric[graph.metricName] || TOTAL,
+        name: metric[graph.metricName] || nameless,
         points: new Map(
           values
             .map(([time, value]: [number, string]): [number, number] => [time, Number(value)])
@@ -80,7 +102,11 @@ export async function loadUsage(
       })).filter((s: Series) => s.points.size > 0);
     })
   );
+  if (Object.keys(errors).length === graphs.length) {
+    throw new Error(errors[graphs[0].name]);
+  }
   return {
+    errors,
     start: end - seconds,
     end,
     step,

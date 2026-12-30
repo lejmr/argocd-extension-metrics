@@ -1,10 +1,12 @@
 // Which pods belong to the open resource, and what they request.
 
+import { WORKLOADS } from "../../kinds";
+
 export type References = Record<string, Record<string, number | undefined>>;
 
 export interface Scope {
-  // "Kind/namespace/name" items; the server turns them into a pattern of pod names
-  workloads: string[];
+  // Parameters for the server, which turns them into patterns of pod names: workloads are "Kind/namespace/name" items
+  query: Record<string, string>;
   // a pod is shown by its containers, anything else by its pods
   perContainer: boolean;
   // runs that come one after another instead of running all the time
@@ -14,13 +16,6 @@ export interface Scope {
   // how many pods the workload runs now, to add up their requests and limits
   count: number;
 }
-
-const KINDS: Record<string, string[]> = {
-  apps: ["Deployment", "ReplicaSet", "StatefulSet", "DaemonSet"],
-  batch: ["CronJob", "Job"],
-  "argoproj.io": ["Rollout"],
-};
-const WORKLOADS = Object.values(KINDS).flat();
 
 function podCount({ kind, spec, status }: any): number {
   if (kind === "DaemonSet") {
@@ -36,20 +31,20 @@ function podCount({ kind, spec, status }: any): number {
 export function scopeOf(resource: any, application: any, tree: any): Scope | null {
   const { kind } = resource;
   const { name, namespace } = resource.metadata;
-  const workloads = [`${kind}/${namespace}/${name}`];
+  const query = { workloads: `${kind}/${namespace}/${name}` };
   if (kind === "Pod") {
     return {
-      workloads,
+      query,
       perContainer: true,
       batch: (resource.metadata.ownerReferences || []).some((owner: any) => owner.kind === "Job"),
       resources: resourcesOf(resource.spec, true),
       count: 1,
     };
   }
-  if (WORKLOADS.includes(kind)) {
+  if (WORKLOADS[kind]) {
     const { template } = kind === "CronJob" ? resource.spec.jobTemplate.spec : resource.spec;
     return {
-      workloads,
+      query,
       perContainer: false,
       batch: kind === "Job" || kind === "CronJob",
       // a Rollout may take its template from a Deployment
@@ -62,7 +57,7 @@ export function scopeOf(resource: any, application: any, tree: any): Scope | nul
   if (name !== application.metadata.name) {
     return null;
   }
-  const known = (node: any) => (KINDS[node.group] || []).includes(node.kind);
+  const known = (node: any) => !!node.kind && WORKLOADS[node.kind] === node.group;
   const nodes = (tree?.nodes || []).filter(
     (node: any) => (known(node) || (node.kind === "Pod" && !node.group)) && !(node.parentRefs || []).some(known)
   );
@@ -70,7 +65,7 @@ export function scopeOf(resource: any, application: any, tree: any): Scope | nul
     return null;
   }
   return {
-    workloads: nodes.map((node: any) => `${node.kind}/${node.namespace}/${node.name}`).sort(),
+    query: { workloads: nodes.map((node: any) => `${node.kind}/${node.namespace}/${node.name}`).sort().join(",") },
     perContainer: false,
     batch: false,
     resources: {},
@@ -79,11 +74,12 @@ export function scopeOf(resource: any, application: any, tree: any): Scope | nul
 }
 
 const UNITS: Record<string, number> = {
-  m: 1e-3, k: 1e3, M: 1e6, G: 1e9, T: 1e12, Ki: 1024, Mi: 1024 ** 2, Gi: 1024 ** 3, Ti: 1024 ** 4,
+  n: 1e-9, u: 1e-6, m: 1e-3, k: 1e3, M: 1e6, G: 1e9, T: 1e12, P: 1e15, E: 1e18,
+  Ki: 1024, Mi: 1024 ** 2, Gi: 1024 ** 3, Ti: 1024 ** 4, Pi: 1024 ** 5, Ei: 1024 ** 6,
 };
 
 export function parseQuantity(quantity: string | number): number {
-  const [, value, unit] = /^([0-9.]+(?:[eE][0-9]+)?)(.*)$/.exec(String(quantity)) || [];
+  const [, value, unit] = /^([0-9.]+(?:[eE][+-]?[0-9]+)?)(.*)$/.exec(String(quantity)) || [];
   return Number(value) * (unit ? UNITS[unit] : 1);
 }
 

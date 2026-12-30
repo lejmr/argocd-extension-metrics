@@ -42,7 +42,7 @@ const UsageCharts = ({ application, resource, row, interval, scope }: {
       controller.abort();
       clearInterval(timer);
     };
-  }, [application.metadata.name, resource.kind, row, JSON.stringify(scope.workloads), scope.batch, total, interval]);
+  }, [application.metadata.name, resource.kind, row, JSON.stringify(scope.query), scope.batch, total, interval]);
 
   const { data, error } = state;
   const view = useMemo(() => {
@@ -60,12 +60,11 @@ const UsageCharts = ({ application, resource, row, interval, scope }: {
   return (
     <div className="usage-metrics">
       {row.title && <h5>{row.title}</h5>}
-      {canTotal && (
-        <nav>
-          {button("Total", !split, () => setSplit(false))}
-          {button(`By ${graphs[0].metricName}`, split, () => setSplit(true))}
-        </nav>
-      )}
+      {/* also without the buttons it keeps the graphs below the intervals */}
+      <nav>
+        {canTotal && button("Total", !split, () => setSplit(false))}
+        {canTotal && button(`By ${graphs[0].metricName}`, split, () => setSplit(true))}
+      </nav>
       {error && <p role="alert">Metrics could not be loaded: {error}</p>}
       {!data && !error && <p>Loading metrics…</p>}
       {data && view && (
@@ -78,9 +77,10 @@ const UsageCharts = ({ application, resource, row, interval, scope }: {
                 graph={graph}
                 by={total ? "" : graph.metricName}
                 series={view.series[i]}
-                references={total ? timesPods(references, scope.count) : references}
+                references={total ? timesPods(references, scope.batch && graph.resource === "memory" ? 1 : scope.count) : references}
                 data={data}
                 names={view.names}
+                error={data.errors[graph.name]}
                 empty={scope.batch ? "No data. Runs of a few seconds can end before they are measured." : "No data in this time range"}
                 hover={hover}
                 setHover={setHover}
