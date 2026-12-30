@@ -23,8 +23,10 @@ test("the volumes of a workload and of the application are shown", async ({ argo
   await argocd.open(resource("PersistentVolumeClaim", "backup"));
   await expect(usage).toHaveText([/^backup\s*20 %/]);
 
-  // as Argo CD sends it: the core kinds have no group
-  await argocd.open(application, { nodes: [{ kind: "PersistentVolumeClaim", namespace: "shop", name: "data-db-0" }] });
+  // as Argo CD sends it: the core kinds have no group, and an object names its owner
+  const owner = { group: "apps", kind: "StatefulSet", namespace: "shop", name: "db" };
+  const claim = { kind: "PersistentVolumeClaim", namespace: "shop", name: "data-db-0", parentRefs: [owner] };
+  await argocd.open(application, { nodes: [owner, claim] });
   await expect(usage).toHaveText([/^data-db-0\s*60 %/]);
 
   await argocd.open(resource("Deployment", "web"));

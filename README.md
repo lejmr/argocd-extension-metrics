@@ -37,6 +37,11 @@ This is a whole application, as one sum and by pod:
 
 ![Built-in dashboard of an application by pod](./docs/images/application-by-pod.png)
 
+The metrics follow the owners of the objects that Argo CD knows: a volume counts for its pod, the pod for its workload,
+and the workload for the application.
+
+![Disk and volumes of a StatefulSet](./docs/images/disk.png)
+
 A resource with a PersistentVolumeClaim, and the claim itself, also show how full its volumes are. It needs Prometheus to scrape
 `/metrics` of the kubelets, as the Prometheus operator does. The kubelet measures the volumes of most storage drivers, but
 not those of the type `hostPath`; they have no data here.
