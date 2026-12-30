@@ -84,4 +84,11 @@ export const component = Extension;
   );
   window?.extensionsAPI?.registerResourceExtension(component, '', 'Pod', 'Metrics', { icon: "fa fa-chart-area" });
   window?.extensionsAPI?.registerResourceExtension(component, '*', 'Deployment', 'Metrics', { icon: "fa fa-chart-area" });
+  ['StatefulSet', 'DaemonSet', 'ReplicaSet'].forEach((kind) =>
+    window?.extensionsAPI?.registerResourceExtension(component, 'apps', kind, 'Metrics', { icon: "fa fa-chart-area" })
+  );
+  ['CronJob', 'Job'].forEach((kind) =>
+    window?.extensionsAPI?.registerResourceExtension(component, 'batch', kind, 'Metrics', { icon: "fa fa-chart-area" })
+  );
+  window?.extensionsAPI?.registerResourceExtension(component, 'argoproj.io', 'Application', 'Metrics', { icon: "fa fa-chart-area" });
 })(window);

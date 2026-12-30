@@ -5,10 +5,12 @@ import { useState, useEffect } from "react";
 import ChartWrapper from "./Chart/ChartWrapper";
 import "./Metrics.scss";
 import { getDashBoard } from "./client";
+import Usage from "./Usage/Usage";
 
 export const Metrics = ({
   application,
   resource,
+  tree,
   events,
   duration,
   setHasMetrics,
@@ -96,6 +98,7 @@ export const Metrics = ({
 
       {!isLoading &&
         dashboard?.rows &&
+        dashboard?.tabs?.length > 0 &&
         !dashboard?.rows?.filter(
           (r: any) => dashboard?.tabs?.includes(r.tab) || selectedTab === "More"
         )?.length && (
@@ -111,6 +114,18 @@ export const Metrics = ({
           !(!row?.tab && selectedTab === "More")
         ) {
           return <></>;
+        }
+        if (row?.graphs?.length && row.graphs.every((graph: any) => graph.graphType === "usage")) {
+          return (
+            <Usage
+              key={row.name}
+              application={application}
+              resource={resource}
+              tree={tree}
+              row={row}
+              interval={duration}
+            />
+          );
         }
         return (
           <>

@@ -161,9 +161,9 @@ After install, edit the `config.json` key of the `argocd-metrics-server-configma
 ```
 
 - `applications[].name` is an Argo CD application name. The entry with `"default": true` is used for every application that does not have its own entry.
-- `groupKind` selects the resource page. Use `pod`, `deployment`, or `rollout`. Those are the only kinds the UI extension registers, and the value must be lowercase.
+- `groupKind` selects the resource page. Use `pod`, `deployment`, `rollout`, `statefulset`, `daemonset`, `replicaset`, `cronjob`, `job`, or `application`. Those are the only kinds the UI extension registers, and the value must be lowercase. `defaultDashboard`, next to `dashboards`, is used for the kinds that have no dashboard of their own.
 - `tabs` lists the tab names. Each row's `tab` must be one of them.
-- `graphType` is `line`, `pie`, or `anomaly`.
+- `graphType` is `line`, `pie`, `anomaly`, or `usage`. See [Usage graphs](#usage-graphs) for the last one.
 - `metricName` is the Prometheus label used as the graph legend. Set it to the label in the query's `by (...)`.
 - `queryExpression` is PromQL. `{{.name}}`, `{{.namespace}}`, `{{.application_name}}`, `{{.project}}`, and `{{.duration}}` are filled in from the resource being viewed. `{{.name}}` is the resource name plus `.*`.
 - `provider.address` is the Prometheus URL reachable from the metrics server.
@@ -173,6 +173,35 @@ The server reads `config.json` once at startup. The install manifest also mounts
 ```sh
 kubectl rollout restart deployment/argocd-metrics-server
 ```
+
+### Usage graphs
+
+A row whose graphs all have `"graphType": "usage"` shows a workload or the whole application, as one sum
+(**Total**) or **By pod**, with a table of the current, average and maximum values. Pods that are already gone,
+for example from an older ReplicaSet, are included.
+
+```json
+{
+  "name": "cpu",
+  "title": "CPU",
+  "graphType": "usage",
+  "metricName": "pod",
+  "yAxisUnit": "cores",
+  "resource": "cpu",
+  "queryExpression": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=~\"{{.namespaces}}\",pod=~\"{{.pods}}\",container!=\"\"}[{{.window}}]))",
+  "totalQueryExpression": "sum(rate(container_cpu_usage_seconds_total{namespace=~\"{{.namespaces}}\",pod=~\"{{.pods}}\",container!=\"\"}[{{.window}}]))"
+}
+```
+
+- `totalQueryExpression` is the query of the **Total** view. Without it there is only the view by pod.
+- `resource` is `cpu` or `memory`. It adds the requests and limits from the manifest of the workload.
+- `yAxisUnit` is `cores`, `bytes` or `bytes/s`; the values are scaled to a readable unit.
+
+These graphs have more variables for their queries:
+
+- `{{.namespaces}}` and `{{.pods}}` are regular expressions that match only the pods of the open resource. The pods of `web-stage` do not show up under `web`.
+- `{{.step}}` and `{{.window}}` are durations that grow with the interval, `{{.stepSeconds}}` and `{{.windowSeconds}}` are the same as numbers.
+- `{{.batch}}` is `true` for a CronJob, a Job and their pods, so a query can use `{{if .batch}}…{{else}}…{{end}}`.
 
 ## Contributing
 
