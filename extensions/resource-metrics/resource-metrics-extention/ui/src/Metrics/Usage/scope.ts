@@ -1,4 +1,4 @@
-// Which pods or ingresses belong to the open resource, and what the pods request.
+// Which pods, ingresses or volumes belong to the open resource, and what the pods request.
 
 import { INGRESSES, WORKLOADS } from "../../kinds";
 
@@ -6,7 +6,7 @@ export type References = Record<string, Record<string, number | undefined>>;
 
 export interface Scope {
   // Parameters for the server, which turns them into patterns of pod names or labels of an ingress controller:
-  // workloads and ingresses are "Kind/namespace/name" items, services are "namespace/name/port"
+  // workloads and ingresses are "Kind/namespace/name" items, services are "namespace/name/port", claims are "namespace/name"
   query: Record<string, string>;
   // a pod is shown by its containers, anything else by its pods
   perContainer: boolean;
@@ -30,7 +30,38 @@ function podCount({ kind, spec, status }: any): number {
 
 // Null means that there is nothing to show.
 export function scopeOf(row: any, resource: any, application: any, tree: any): Scope | null {
-  return row.scope === "ingress" ? ingressScope(resource, application, tree) : podScope(resource, application, tree);
+  switch (row.scope) {
+    case "ingress":
+      return ingressScope(resource, application, tree);
+    case "volumes":
+      return volumeScope(resource, application, tree);
+    default:
+      return podScope(resource, application, tree);
+  }
+}
+
+function volumeScope(resource: any, application: any, tree: any): Scope | null {
+  const { kind, spec } = resource;
+  const { name, namespace } = resource.metadata;
+  let claims: string[] = [];
+  if (kind === "PersistentVolumeClaim") {
+    claims = [`${namespace}/${name}`];
+  } else if (kind === "Pod" || WORKLOADS[kind]) {
+    const { template, volumeClaimTemplates } = kind === "CronJob" ? spec.jobTemplate.spec : spec;
+    claims = ((kind === "Pod" ? spec : template?.spec)?.volumes || [])
+      .filter((volume: any) => volume.persistentVolumeClaim)
+      .map((volume: any) => `${namespace}/${volume.persistentVolumeClaim.claimName}`)
+      // a StatefulSet makes a claim for every pod, the server puts the number of the pod in place of the star
+      .concat((volumeClaimTemplates || []).map((claim: any) => `${namespace}/${claim.metadata.name}-${name}-*`));
+  } else if (kind === "Application" && name === application.metadata.name) {
+    claims = (tree?.nodes || [])
+      .filter((node: any) => node.kind === "PersistentVolumeClaim" && !node.group)
+      .map((node: any) => `${node.namespace}/${node.name}`);
+  }
+  if (claims.length === 0) {
+    return null;
+  }
+  return { query: { claims: claims.sort().join(",") }, perContainer: false, batch: false, resources: {}, count: 0 };
 }
 
 function ingressScope(resource: any, application: any, tree: any): Scope | null {
