@@ -188,7 +188,7 @@ To replace the built-in dashboard of a kind with your own, put it into `config.j
 - `metricName` is the Prometheus label used as the graph legend. Set it to the label in the query's `by (...)`.
 - `queryExpression` is PromQL. `{{.name}}`, `{{.namespace}}`, `{{.application_name}}`, `{{.project}}`, and `{{.duration}}` are filled in from the resource being viewed. `{{.name}}` is the resource name plus `.*`. `{{.pods}}` and `{{.namespaces}}` are regular expressions that match only the pods of the resource, including the ones that are already gone: the pods of `web-stage` do not show up under `web`. Use them instead of `{{.name}}` for metrics with a `pod` label. They follow the names that Kubernetes gives to pods, they do not ask Argo CD: with workloads from several namespaces, a pod with a matching name in any of these namespaces counts. A value from the browser must not contain `'` or a backtick.
 - `provider.address` is the Prometheus URL reachable from the metrics server. Without it, `-prometheus-address` is used.
-- `provider.victoriaMetrics` is optional. With `true` the built-in graphs of jobs use a function of VictoriaMetrics that needs less memory. Set it when they end with an error about the memory; Prometheus would refuse such a query.
+- `provider.victoriaMetrics` is optional. With `true` the built-in graphs of jobs use a function of VictoriaMetrics that needs less memory. Set it when they end with an error about the memory; Prometheus would refuse such a query. A kubelet that is scraped at two endpoints counts twice there.
 
 A StatefulSet with such a dashboard for the CPU and memory:
 

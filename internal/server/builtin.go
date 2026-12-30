@@ -110,10 +110,11 @@ func perSecond(series, label string, each func(string) string) string {
 	last := fmt.Sprintf("max_over_time(%s[{{.window}}])", series)
 	before := fmt.Sprintf("max_over_time(%s[%s] offset {{.window}})", series, jobLookback)
 	job := fmt.Sprintf("clamp_min(%s - (%s or %s * 0), 0)", last, before, last)
-	// The same in one step, for a fraction of the memory. Only VictoriaMetrics has it.
+	// The same in one step. Only VictoriaMetrics has it, and only sum() right around it takes a fraction of the
+	// memory, so here a container that is scraped twice counts twice.
 	pure := fmt.Sprintf("increase_pure(%s[{{.window}}])", series)
 	return fmt.Sprintf("%s ({{if and .batch .victoriaMetrics}}%s{{else if .batch}}%s{{else}}%s{{end}}) / {{.windowSeconds}}",
-		aggregate("sum", label), each(pure), each(job), each(fmt.Sprintf("increase(%s[{{.window}}])", series)))
+		aggregate("sum", label), pure, each(job), each(fmt.Sprintf("increase(%s[{{.window}}])", series)))
 }
 
 // memoryLevel is the memory of the containers now. Runs of a job come one after another and fit between
