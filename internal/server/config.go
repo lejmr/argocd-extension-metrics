@@ -24,8 +24,12 @@ type Graph struct {
 	ColorSchemes    []string    `json:"colorSchemes"`
 	Thresholds      []Threshold `json:"thresholds"`
 	QueryExpression string      `json:"queryExpression"`
-	YAxisUnit       string      `json:"yAxisUnit"`
-	ValueRounding   int         `json:"valueRounding"`
+	// TotalQueryExpression is used instead of QueryExpression when the user wants one sum of all pods.
+	TotalQueryExpression string `json:"totalQueryExpression,omitempty"`
+	// Resource is "cpu" or "memory" for a usage graph that shows the requests and limits of the workload.
+	Resource      string `json:"resource,omitempty"`
+	YAxisUnit     string `json:"yAxisUnit"`
+	ValueRounding int    `json:"valueRounding"`
 }
 
 type Row struct {
