@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"maps"
 	"net/url"
 	"regexp"
 	"slices"
@@ -56,7 +57,7 @@ func queryVariables(query url.Values) (map[string]string, error) {
 		variables[key] = strings.Join(values, ",")
 	}
 	// computed below, a client must not set them
-	for _, key := range []string{"namespaces", "pods"} {
+	for _, key := range []string{"namespaces", "pods", "ingressNamespaces", "traefikServices"} {
 		delete(variables, key)
 	}
 	if workloads := query.Get("workloads"); workloads != "" {
@@ -66,6 +67,11 @@ func queryVariables(query url.Values) (map[string]string, error) {
 		}
 		variables["namespaces"], variables["pods"] = namespaces, pods
 	}
+	selectors, err := ingressSelectors(query.Get("ingresses"), query.Get("services"))
+	if err != nil {
+		return nil, err
+	}
+	maps.Copy(variables, selectors)
 	for key, value := range variables {
 		quoted := strconv.Quote(value)
 		variables[key] = quoted[1 : len(quoted)-1]

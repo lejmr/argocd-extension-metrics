@@ -31,6 +31,10 @@ the cAdvisor metrics that Prometheus reads from the kubelets. The server expects
 `http://prometheus-operated.monitoring.svc.cluster.local:9090`. If yours is elsewhere, change
 `-prometheus-address` in `manifests/deployment.yaml`. A server with the same API, such as VictoriaMetrics or Thanos, works, too.
 
+An Ingress, a Traefik IngressRoute and an application that has one of them also show an **Ingress** tab with the number of requests,
+the share of errors, the response time and the data sent. It needs Prometheus to scrape ingress-nginx or Traefik.
+Traefik counts requests by service, so two ingresses in front of the same service show the same numbers.
+
 ### Install UI extension
 
 The UI extension needs to be installed by mounting the React component
@@ -159,7 +163,7 @@ To replace the built-in dashboard of a kind with your own, create the ConfigMap 
 ```
 
 - `applications[].name` is an Argo CD application name. The entry with `"default": true` is used for every application that does not have its own entry.
-- `groupKind` selects the resource page. Use `pod`, `deployment`, `rollout`, `statefulset`, `daemonset`, `replicaset`, `cronjob`, `job`, or `application`. Those are the only kinds the UI extension registers, and the value must be lowercase. `defaultDashboard`, next to `dashboards`, is used for the kinds that have no dashboard of their own. Without both, a kind keeps its built-in dashboard.
+- `groupKind` selects the resource page. Use `pod`, `deployment`, `rollout`, `statefulset`, `daemonset`, `replicaset`, `cronjob`, `job`, `ingress`, `ingressroute`, or `application`. Those are the only kinds the UI extension registers, and the value must be lowercase. `defaultDashboard`, next to `dashboards`, is used for the kinds that have no dashboard of their own. Without both, a kind keeps its built-in dashboard.
 - `tabs` lists the tab names. Each row's `tab` must be one of them.
 - `graphType` is `line`, `pie`, `anomaly`, or `usage`. See [Usage graphs](#usage-graphs) for the last one.
 - `metricName` is the Prometheus label used as the graph legend. Set it to the label in the query's `by (...)`.
@@ -205,6 +209,7 @@ This is a complete `config.json`:
 - `kinds` are the same values as `groupKind`. Without them the tab is shown everywhere.
 - A graph is a [usage graph](#usage-graphs) unless it has another `graphType`.
 - `title` of a row is optional.
+- With `"scope": "ingress"` a row is about the ingresses of the resource. Its queries can use `{{.ingressNamespaces}}` and `{{.ingresses}}` for the labels of ingress-nginx, and `{{.traefikServices}}` for the label `service` of Traefik. The Prometheus operator renames `namespace` and `service` of the controllers to `exported_namespace` and `exported_service`.
 
 ### Usage graphs
 
@@ -227,7 +232,8 @@ for example from an older ReplicaSet, are included.
 
 - `totalQueryExpression` is the query of the **Total** view. Without it there is only the view by pod.
 - `resource` is `cpu` or `memory`. It adds the requests and limits from the manifest of the workload.
-- `yAxisUnit` is `cores`, `bytes` or `bytes/s`; the values are scaled to a readable unit.
+- `yAxisUnit` is `cores`, `bytes`, `bytes/s` or `s`; the values are scaled to a readable unit. Anything else is written after the number.
+- `showCount` adds a column with the number of events in the whole interval to a graph of a rate per second.
 
 Besides `{{.namespaces}}` and `{{.pods}}`, their queries can use:
 

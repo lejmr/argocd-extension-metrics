@@ -61,7 +61,11 @@ func withTabs(dash *Dashboard, groupKind string, tabs []*Tab) *Dashboard {
 		result.Tabs = slices.Clone(dash.Tabs)
 		result.Rows = slices.Clone(dash.Rows)
 		if len(dash.Tabs) == 0 {
-			result.Tabs, result.Rows = inTab("Resources", dash.Rows)
+			name := resourcesTab
+			if len(dash.Rows) > 0 && dash.Rows[0].Scope == scopeIngress {
+				name = ingressTab
+			}
+			result.Tabs, result.Rows = inTab(name, dash.Rows)
 		}
 	}
 	for _, tab := range added {

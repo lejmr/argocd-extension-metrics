@@ -52,5 +52,5 @@ func TestQueryVariables(t *testing.T) {
 
 	variables, err = queryVariables(url.Values{"pods": {".*"}})
 	require.NoError(t, err)
-	assert.Empty(t, variables)
+	assert.NotContains(t, variables, "pods")
 }

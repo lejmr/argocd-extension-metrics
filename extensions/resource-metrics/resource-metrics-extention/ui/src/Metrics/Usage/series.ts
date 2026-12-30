@@ -48,7 +48,7 @@ export async function loadUsage(
   const query = new URLSearchParams({
     application_name: applicationName,
     project,
-    workloads: scope.workloads.join(","),
+    ...scope.query,
     duration: `${seconds}s`,
     step: `${step}s`,
     end: String(end),

@@ -26,15 +26,19 @@ type Graph struct {
 	// TotalQueryExpression is used instead of QueryExpression when the user wants one sum of all pods.
 	TotalQueryExpression string `json:"totalQueryExpression,omitempty"`
 	// Resource is "cpu" or "memory" for a usage graph that shows the requests and limits of the workload.
-	Resource      string `json:"resource,omitempty"`
+	Resource string `json:"resource,omitempty"`
+	// ShowCount adds the number of events in the whole interval to a usage graph of a rate per second.
+	ShowCount     bool   `json:"showCount,omitempty"`
 	YAxisUnit     string `json:"yAxisUnit"`
 	ValueRounding int    `json:"valueRounding"`
 }
 
 type Row struct {
-	Name   string   `json:"name"`
-	Title  string   `json:"title"`
-	Tab    string   `json:"tab"`
+	Name  string `json:"name"`
+	Title string `json:"title"`
+	Tab   string `json:"tab"`
+	// Scope is "ingress" for a row about the ingresses of a resource instead of its pods.
+	Scope  string   `json:"scope,omitempty"`
 	Graphs []*Graph `json:"graphs"`
 }
 

@@ -29,6 +29,8 @@ func TestNoConfiguration(t *testing.T) {
 		assert.NotNil(t, pp.dashboard("app", kind), kind)
 	}
 	assert.NotNil(t, pp.dashboard("app", "application"))
+	assert.Equal(t, []string{"Resources", "Ingress"}, pp.dashboard("app", "application").Tabs)
+	assert.NotNil(t, pp.dashboard("app", "ingress"))
 	assert.Nil(t, pp.dashboard("app", "configmap"))
 	// a pod is split by its containers and has no sum
 	assert.Equal(t, "container", pp.dashboard("app", "pod").getRow("resources").getGraph("cpu").MetricName)

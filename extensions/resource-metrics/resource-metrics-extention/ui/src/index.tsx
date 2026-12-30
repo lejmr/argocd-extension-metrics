@@ -85,6 +85,8 @@ export const component = Extension;
     ["batch", "CronJob"],
     ["batch", "Job"],
     ["argoproj.io", "Application"],
+    ["networking.k8s.io", "Ingress"],
+    ["traefik.io", "IngressRoute"],
   ];
   kinds.forEach(([group, kind]) =>
     window?.extensionsAPI?.registerResourceExtension(component, group, kind, "Metrics", { icon: "fa fa-chart-area" })

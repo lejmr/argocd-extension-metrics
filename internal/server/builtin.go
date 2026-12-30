@@ -5,24 +5,34 @@ import (
 	"strings"
 )
 
-// The dashboards that work without any configuration. They need only what every
-// Prometheus in a Kubernetes cluster has: the cAdvisor metrics of the kubelets.
+// The dashboards that work without any configuration. They need only what
+// Prometheus usually has: the cAdvisor metrics of the kubelets and the metrics of ingress-nginx or Traefik.
 
 var builtinIntervals = []string{"1h", "6h", "24h", "7d"}
 
-const usageGraph = "usage"
+const (
+	usageGraph   = "usage"
+	resourcesTab = "Resources"
+	ingressTab   = "Ingress"
+)
 
-// builtinDashboard returns nil for a kind that has no pods.
+// builtinDashboard returns nil for a kind that has neither pods nor an ingress.
 func builtinDashboard(groupKind string) *Dashboard {
-	if _, ok := podSuffixes[groupKind]; !ok && groupKind != "application" {
+	dash := &Dashboard{Name: "builtin", GroupKind: groupKind, Intervals: builtinIntervals}
+	switch _, hasPods := podSuffixes[groupKind]; {
+	case groupKind == "application":
+		// the UI leaves out the second tab when the application has no ingress
+		dash.Tabs, dash.Rows = inTab(resourcesTab, []*Row{resourcesRow(groupKind)})
+		names, rows := inTab(ingressTab, []*Row{ingressRow()})
+		dash.Tabs, dash.Rows = append(dash.Tabs, names...), append(dash.Rows, rows...)
+	case groupKind == "ingress" || groupKind == "ingressroute":
+		dash.Rows = []*Row{ingressRow()}
+	case hasPods:
+		dash.Rows = []*Row{resourcesRow(groupKind)}
+	default:
 		return nil
 	}
-	return &Dashboard{
-		Name:      "builtin",
-		GroupKind: groupKind,
-		Intervals: builtinIntervals,
-		Rows:      []*Row{resourcesRow(groupKind)},
-	}
+	return dash
 }
 
 // resourcesRow shows CPU, memory and network: of a pod by its containers, of anything else as one sum or by pod.

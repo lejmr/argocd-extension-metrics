@@ -6,6 +6,7 @@ import ChartWrapper from "./Chart/ChartWrapper";
 import "./Metrics.scss";
 import { getDashBoard } from "./client";
 import Usage from "./Usage/Usage";
+import { scopeOf } from "./Usage/scope";
 
 export const Metrics = ({
   application,
@@ -50,6 +51,14 @@ export const Metrics = ({
       .then((data: any) => {
         setIsLoading(false);
         setHasMetrics(true);
+        // an application without an ingress does not need the tab for it
+        const rows = data?.rows?.filter(
+          (row: any) => row.scope !== "ingress" || scopeOf(row, resource, application, tree)
+        );
+        const used = data?.tabs?.filter((tab: string) =>
+          rows.some((row: any) => row.tab === tab) || !data.rows.some((row: any) => row.tab === tab)
+        );
+        data = { ...data, rows, tabs: used?.length === 1 && used.length < data.tabs.length ? [] : used };
         setDashboard(data);
         setIntervals(data?.intervals || []);
         if (data?.tabs?.length) {
