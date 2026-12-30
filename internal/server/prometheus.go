@@ -80,12 +80,13 @@ func (pp *PrometheusProvider) init() error {
 
 // executeGraphQuery executes a prometheus query and returns the result.
 func executeGraphQuery(ctx *gin.Context, queryExpression string, query url.Values, duration time.Duration, pp *PrometheusProvider) (model.Value, v1.Warnings, error) {
-	tmpl, err := template.New("query").Parse(queryExpression)
+	// a variable that the browser does not send is empty
+	tmpl, err := template.New("query").Option("missingkey=zero").Parse(queryExpression)
 	if err != nil {
 		return nil, nil, fmt.Errorf("error parsing query template: %s", err)
 	}
 
-	variables, err := queryVariables(query)
+	variables, err := queryVariables(query, queryExpression)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -139,6 +140,8 @@ func (pp *PrometheusProvider) execute(ctx *gin.Context) {
 	}
 
 	env := ctx.Request.URL.Query()
+	// it can stand outside of quotes, so only the value that was checked may get there
+	env.Set("duration", durationStr)
 
 	application := pp.config.getApp(app)
 	if application == nil {

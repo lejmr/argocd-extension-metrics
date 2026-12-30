@@ -165,7 +165,7 @@ After install, edit the `config.json` key of the `argocd-metrics-server-configma
 - `tabs` lists the tab names. Each row's `tab` must be one of them.
 - `graphType` is `line`, `pie`, or `anomaly`.
 - `metricName` is the Prometheus label used as the graph legend. Set it to the label in the query's `by (...)`.
-- `queryExpression` is PromQL. `{{.name}}`, `{{.namespace}}`, `{{.application_name}}`, `{{.project}}`, and `{{.duration}}` are filled in from the resource being viewed. `{{.name}}` is the resource name plus `.*`. `{{.pods}}` and `{{.namespaces}}` are regular expressions that match only the pods of the resource, including the ones that are already gone: the pods of `web-stage` do not show up under `web`. Use them instead of `{{.name}}` for metrics with a `pod` label.
+- `queryExpression` is PromQL. `{{.name}}`, `{{.namespace}}`, `{{.application_name}}`, `{{.project}}`, and `{{.duration}}` are filled in from the resource being viewed. `{{.name}}` is the resource name plus `.*`. `{{.pods}}` and `{{.namespaces}}` are regular expressions that match only the pods of the resource, including the ones that are already gone: the pods of `web-stage` do not show up under `web`. Use them instead of `{{.name}}` for metrics with a `pod` label. They follow the names that Kubernetes gives to pods, they do not ask Argo CD: with workloads from several namespaces, a pod with a matching name in any of these namespaces counts. A value from the browser must not contain `'` or a backtick.
 - `provider.address` is the Prometheus URL reachable from the metrics server.
 
 A StatefulSet with such a dashboard for the CPU and memory:
