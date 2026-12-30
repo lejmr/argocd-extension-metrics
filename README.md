@@ -31,6 +31,12 @@ the cAdvisor metrics that Prometheus reads from the kubelets. The server expects
 `http://prometheus-operated.monitoring.svc.cluster.local:9090`. If yours is elsewhere, change
 `-prometheus-address` in `manifests/deployment.yaml`. A server with the same API, such as VictoriaMetrics or Thanos, works, too.
 
+This is a whole application, as one sum and by pod:
+
+![Built-in dashboard of an application](./docs/images/application.png)
+
+![Built-in dashboard of an application by pod](./docs/images/application-by-pod.png)
+
 ### Install UI extension
 
 The UI extension needs to be installed by mounting the React component
