@@ -14,7 +14,7 @@ Before, the Deployment `web` also showed the pod of `web-stage`:
 
 ![Before](2-before.png)
 
-After, with `"victoriaMetrics": true` in the provider:
+After:
 
 ![After](2-after.png)
 
