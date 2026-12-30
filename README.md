@@ -271,6 +271,10 @@ Besides `{{.namespaces}}` and `{{.pods}}`, their queries can use:
 - `{{.batch}}` is `true` for a CronJob, a Job and their pods, so a query can use `{{if .batch}}…{{else}}…{{end}}`.
 - `{{.victoriaMetrics}}` is `true` when the server is VictoriaMetrics, so a query can use the functions that only MetricsQL has.
 
+A CronJob that runs every five minutes, over seven days, from a VictoriaMetrics with 32 MiB of memory:
+
+![A frequent CronJob over seven days](./docs/images/cronjob.png)
+
 ## Contributing
 
 - `make test` runs the tests of the server.
