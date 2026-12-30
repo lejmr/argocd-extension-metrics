@@ -75,20 +75,20 @@ export const component = Extension;
 
 // Register the component extension in ArgoCD
 ((window: any) => {
-  window?.extensionsAPI?.registerResourceExtension(
-    component,
-    "*",
-    "Rollout",
-    "Metrics",
-    { icon: "fa fa-chart-area" }
+  const kinds: Array<[string, string]> = [
+    ["*", "Rollout"],
+    ["", "Pod"],
+    ["*", "Deployment"],
+    ["apps", "StatefulSet"],
+    ["apps", "DaemonSet"],
+    ["apps", "ReplicaSet"],
+    ["batch", "CronJob"],
+    ["batch", "Job"],
+    ["argoproj.io", "Application"],
+    ["networking.k8s.io", "Ingress"],
+    ["traefik.io", "IngressRoute"],
+  ];
+  kinds.forEach(([group, kind]) =>
+    window?.extensionsAPI?.registerResourceExtension(component, group, kind, "Metrics", { icon: "fa fa-chart-area" })
   );
-  window?.extensionsAPI?.registerResourceExtension(component, '', 'Pod', 'Metrics', { icon: "fa fa-chart-area" });
-  window?.extensionsAPI?.registerResourceExtension(component, '*', 'Deployment', 'Metrics', { icon: "fa fa-chart-area" });
-  ['StatefulSet', 'DaemonSet', 'ReplicaSet'].forEach((kind) =>
-    window?.extensionsAPI?.registerResourceExtension(component, 'apps', kind, 'Metrics', { icon: "fa fa-chart-area" })
-  );
-  ['CronJob', 'Job'].forEach((kind) =>
-    window?.extensionsAPI?.registerResourceExtension(component, 'batch', kind, 'Metrics', { icon: "fa fa-chart-area" })
-  );
-  window?.extensionsAPI?.registerResourceExtension(component, 'argoproj.io', 'Application', 'Metrics', { icon: "fa fa-chart-area" });
 })(window);

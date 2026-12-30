@@ -18,6 +18,8 @@ spec:
           imagePullPolicy: IfNotPresent
           args:
             - '-enableTLS=false'
+            # the service that the Prometheus operator creates; change it if yours is elsewhere
+            - '-prometheus-address=http://prometheus-operated.monitoring.svc.cluster.local:9090'
           name: argocd-metrics-server
           ports:
             - containerPort: 9003
@@ -29,9 +31,10 @@ spec:
               memory: 100Mi
           volumeMounts:
             - name: config-volume
-              mountPath: /app/config.json
-              subPath: config.json
+              mountPath: /app
       volumes:
         - name: config-volume
           configMap:
             name: argocd-metrics-server-configmap
+            # only for your own dashboards
+            optional: true

@@ -26,12 +26,14 @@ cd argocd-extension-metrics
 kustomize build ./manifests | kubectl apply -f -
 ```
 
-All graphs are configured in the `argocd-metrics-server-configmap`.
-The example configmap provided in the `manifests` defines how to
-extract and query Prometheus to display the golden signal metrics in
-Argo CD UI. Replace those queries with ones that match the metrics in
-your Prometheus. See [Configuration](#configuration).
+There is nothing to configure: the CPU, memory and network of every pod, workload and application come from
+the cAdvisor metrics that Prometheus reads from the kubelets. The server expects Prometheus at
+`http://prometheus-operated.monitoring.svc.cluster.local:9090`. If yours is elsewhere, change
+`-prometheus-address` in `manifests/deployment.yaml`. A server with the same API, such as VictoriaMetrics or Thanos, works, too.
 
+An Ingress, a Traefik IngressRoute and an application that has one of them also show an **Ingress** tab with the number of requests,
+the share of errors, the response time and the data sent. It needs Prometheus to scrape ingress-nginx or Traefik.
+Traefik counts requests by service, so two ingresses in front of the same service show the same numbers.
 
 ### Install UI extension
 
@@ -118,7 +120,7 @@ extension.config: |-
 
 ## Configuration
 
-After install, edit the `config.json` key of the `argocd-metrics-server-configmap` ConfigMap. A graph shows "Metric unavailable" when its query does not match anything in Prometheus.
+To replace the built-in dashboard of a kind with your own, create the ConfigMap `argocd-metrics-server-configmap` with the key `config.json`; `manifests/example-configmap.yaml` is an example. A graph shows "Metric unavailable" when its query does not match anything in Prometheus.
 
 ```json
 {
@@ -142,7 +144,7 @@ After install, edit the `config.json` key of the `argocd-metrics-server-configma
                     "title": "CPU",
                     "graphType": "line",
                     "metricName": "pod",
-                    "queryExpression": "sum(rate(container_cpu_usage_seconds_total{pod=~\"{{.name}}\"}[5m])) by (pod)"
+                    "queryExpression": "sum(rate(container_cpu_usage_seconds_total{namespace=~\"{{.namespaces}}\", pod=~\"{{.pods}}\"}[5m])) by (pod)"
                   }
                 ]
               }
@@ -161,18 +163,53 @@ After install, edit the `config.json` key of the `argocd-metrics-server-configma
 ```
 
 - `applications[].name` is an Argo CD application name. The entry with `"default": true` is used for every application that does not have its own entry.
-- `groupKind` selects the resource page. Use `pod`, `deployment`, `rollout`, `statefulset`, `daemonset`, `replicaset`, `cronjob`, `job`, or `application`. Those are the only kinds the UI extension registers, and the value must be lowercase. `defaultDashboard`, next to `dashboards`, is used for the kinds that have no dashboard of their own.
+- `groupKind` selects the resource page. Use `pod`, `deployment`, `rollout`, `statefulset`, `daemonset`, `replicaset`, `cronjob`, `job`, `ingress`, `ingressroute`, or `application`. Those are the only kinds the UI extension registers, and the value must be lowercase. `defaultDashboard`, next to `dashboards`, is used for the kinds that have no dashboard of their own. Without both, a kind keeps its built-in dashboard.
 - `tabs` lists the tab names. Each row's `tab` must be one of them.
 - `graphType` is `line`, `pie`, `anomaly`, or `usage`. See [Usage graphs](#usage-graphs) for the last one.
 - `metricName` is the Prometheus label used as the graph legend. Set it to the label in the query's `by (...)`.
-- `queryExpression` is PromQL. `{{.name}}`, `{{.namespace}}`, `{{.application_name}}`, `{{.project}}`, and `{{.duration}}` are filled in from the resource being viewed. `{{.name}}` is the resource name plus `.*`.
-- `provider.address` is the Prometheus URL reachable from the metrics server.
+- `queryExpression` is PromQL. `{{.name}}`, `{{.namespace}}`, `{{.application_name}}`, `{{.project}}`, and `{{.duration}}` are filled in from the resource being viewed. `{{.name}}` is the resource name plus `.*`. `{{.pods}}` and `{{.namespaces}}` are regular expressions that match only the pods of the resource, including the ones that are already gone: the pods of `web-stage` do not show up under `web`. Use them instead of `{{.name}}` for metrics with a `pod` label.
+- `provider.address` is the Prometheus URL reachable from the metrics server. Without it, `-prometheus-address` is used.
 
-The server reads `config.json` once at startup. The install manifest also mounts that file with `subPath`, so Kubernetes will not refresh it in a running container. After editing the ConfigMap, roll the server:
+The server reads `config.json` once at startup. After editing the ConfigMap, roll the server:
 
 ```sh
 kubectl rollout restart deployment/argocd-metrics-server
 ```
+
+### Your own tabs
+
+`tabs` adds more tabs next to the built-in one, for example for the metrics of your framework or message queue.
+This is a complete `config.json`:
+
+```json
+{
+  "prometheus": {
+    "tabs": [
+      {
+        "name": "HTTP server",
+        "kinds": ["deployment", "application"],
+        "rows": [
+          {
+            "graphs": [
+              {
+                "title": "Requests",
+                "metricName": "status",
+                "yAxisUnit": "req/s",
+                "queryExpression": "sum by (status) (rate(http_server_requests_seconds_count{namespace=~\"{{.namespaces}}\",pod=~\"{{.pods}}\"}[{{.window}}]))"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+- `kinds` are the same values as `groupKind`. Without them the tab is shown everywhere.
+- A graph is a [usage graph](#usage-graphs) unless it has another `graphType`.
+- `title` of a row is optional.
+- With `"scope": "ingress"` a row is about the ingresses of the resource. Its queries can use `{{.ingressNamespaces}}` and `{{.ingresses}}` for the labels of ingress-nginx, and `{{.traefikServices}}` for the label `service` of Traefik. The Prometheus operator renames `namespace` and `service` of the controllers to `exported_namespace` and `exported_service`.
 
 ### Usage graphs
 
@@ -195,12 +232,12 @@ for example from an older ReplicaSet, are included.
 
 - `totalQueryExpression` is the query of the **Total** view. Without it there is only the view by pod.
 - `resource` is `cpu` or `memory`. It adds the requests and limits from the manifest of the workload.
-- `yAxisUnit` is `cores`, `bytes` or `bytes/s`; the values are scaled to a readable unit.
+- `yAxisUnit` is `cores`, `bytes`, `bytes/s` or `s`; the values are scaled to a readable unit. Anything else is written after the number.
+- `showCount` adds a column with the number of events in the whole interval to a graph of a rate per second.
 
-These graphs have more variables for their queries:
+Besides `{{.namespaces}}` and `{{.pods}}`, their queries can use:
 
-- `{{.namespaces}}` and `{{.pods}}` are regular expressions that match only the pods of the open resource. The pods of `web-stage` do not show up under `web`.
-- `{{.step}}` and `{{.window}}` are durations that grow with the interval, `{{.stepSeconds}}` and `{{.windowSeconds}}` are the same as numbers.
+- `{{.step}}` is the distance of two points. `{{.window}}` is a range for `rate()` or `increase()` that has no gaps between the points and holds at least four samples; set `provider.scrapeInterval` if Prometheus does not scrape every `30s`. `{{.stepSeconds}}` and `{{.windowSeconds}}` are the same as numbers.
 - `{{.batch}}` is `true` for a CronJob, a Job and their pods, so a query can use `{{if .batch}}…{{else}}…{{end}}`.
 
 ## Contributing

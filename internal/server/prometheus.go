@@ -43,17 +43,22 @@ func (pp *PrometheusProvider) getType() string {
 	return PROMETHEUS_TYPE
 }
 
+// dashboard returns the configured dashboard, or the built-in one for a kind that has none,
+// and the additional tabs of the kind.
+func (pp *PrometheusProvider) dashboard(appName, groupKind string) *Dashboard {
+	var dash *Dashboard
+	if app := pp.config.getApp(appName); app != nil {
+		dash = app.getDashBoard(groupKind)
+	}
+	if dash == nil {
+		dash = builtinDashboard(groupKind)
+	}
+	return withTabs(dash, groupKind, pp.config.Tabs)
+}
+
 // getDashboard returns the dashboard configuration for the specified application
 func (pp *PrometheusProvider) getDashboard(ctx *gin.Context) {
-	appName := ctx.Param("application")
-	groupKind := ctx.Param("groupkind")
-	app := pp.config.getApp(appName)
-	if app == nil {
-		ctx.JSON(http.StatusBadRequest, "Requested/Default Application not found")
-		return
-	}
-	dash := app.getDashBoard(groupKind)
-
+	dash := pp.dashboard(ctx.Param("application"), ctx.Param("groupkind"))
 	if dash == nil {
 		ctx.JSON(http.StatusBadRequest, "Requested/Default Dashboard not found")
 		return
@@ -93,6 +98,7 @@ func executeGraphQuery(ctx *gin.Context, queryExpression string, query url.Value
 	if err != nil {
 		return nil, nil, err
 	}
+	addResolution(variables, r.Step, pp.config.Provider.ScrapeInterval)
 
 	buf := new(bytes.Buffer)
 	err = tmpl.Execute(buf, variables)
@@ -139,12 +145,7 @@ func (pp *PrometheusProvider) execute(ctx *gin.Context) {
 
 	env := ctx.Request.URL.Query()
 
-	application := pp.config.getApp(app)
-	if application == nil {
-		ctx.JSON(http.StatusBadRequest, "Requested/Default Application not found")
-		return
-	}
-	dashboard := application.getDashBoard(groupKind)
+	dashboard := pp.dashboard(app, groupKind)
 	if dashboard == nil {
 		ctx.JSON(http.StatusBadRequest, "Requested/Default Dashboard not found")
 		return

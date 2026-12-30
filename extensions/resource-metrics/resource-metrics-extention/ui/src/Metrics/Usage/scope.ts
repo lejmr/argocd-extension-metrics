@@ -1,10 +1,11 @@
-// Which pods belong to the open resource, and what they request.
+// Which pods or ingresses belong to the open resource, and what the pods request.
 
 export type References = Record<string, Record<string, number | undefined>>;
 
 export interface Scope {
-  // "Kind/namespace/name" items; the server turns them into a pattern of pod names
-  workloads: string[];
+  // Parameters for the server, which turns them into patterns of pod names or labels of an ingress controller:
+  // workloads and ingresses are "Kind/namespace/name" items, services are "namespace/name/port"
+  query: Record<string, string>;
   // a pod is shown by its containers, anything else by its pods
   perContainer: boolean;
   // runs that come one after another instead of running all the time
@@ -20,6 +21,10 @@ const KINDS: Record<string, string[]> = {
   batch: ["CronJob", "Job"],
   "argoproj.io": ["Rollout"],
 };
+const INGRESSES: Record<string, string[]> = {
+  Ingress: ["networking.k8s.io", "extensions"],
+  IngressRoute: ["traefik.io", "traefik.containo.us"],
+};
 const WORKLOADS = Object.values(KINDS).flat();
 
 function podCount({ kind, spec, status }: any): number {
@@ -33,13 +38,51 @@ function podCount({ kind, spec, status }: any): number {
 }
 
 // Null means that there is nothing to show.
-export function scopeOf(resource: any, application: any, tree: any): Scope | null {
+export function scopeOf(row: any, resource: any, application: any, tree: any): Scope | null {
+  return row.scope === "ingress" ? ingressScope(resource, application, tree) : podScope(resource, application, tree);
+}
+
+function ingressScope(resource: any, application: any, tree: any): Scope | null {
   const { kind } = resource;
   const { name, namespace } = resource.metadata;
-  const workloads = [`${kind}/${namespace}/${name}`];
+  let ingresses = [`${kind}/${namespace}/${name}`];
+  let services: string[] = [];
+  if (kind === "Ingress") {
+    services = (resource.spec.rules || [])
+      .flatMap((rule: any) => rule.http?.paths || [])
+      .filter((path: any) => path.backend?.service)
+      .map(({ backend: { service } }: any) => `${namespace}/${service.name}/${service.port?.number || service.port?.name || ""}`);
+  } else if (kind === "Application") {
+    if (name !== application.metadata.name) {
+      return null;
+    }
+    const nodes = tree?.nodes || [];
+    ingresses = nodes
+      .filter((node: any) => INGRESSES[node.kind]?.includes(node.group))
+      .map((node: any) => `${node.kind}/${node.namespace}/${node.name}`);
+    if (ingresses.length === 0) {
+      return null;
+    }
+    services = nodes
+      .filter((node: any) => node.kind === "Service" && !node.group)
+      .map((node: any) => `${node.namespace}/${node.name}`);
+  }
+  return {
+    query: { ingresses: ingresses.sort().join(","), services: [...new Set(services)].sort().join(",") },
+    perContainer: false,
+    batch: false,
+    resources: {},
+    count: 0,
+  };
+}
+
+function podScope(resource: any, application: any, tree: any): Scope | null {
+  const { kind } = resource;
+  const { name, namespace } = resource.metadata;
+  const query = { workloads: `${kind}/${namespace}/${name}` };
   if (kind === "Pod") {
     return {
-      workloads,
+      query,
       perContainer: true,
       batch: (resource.metadata.ownerReferences || []).some((owner: any) => owner.kind === "Job"),
       resources: resourcesOf(resource.spec, true),
@@ -49,7 +92,7 @@ export function scopeOf(resource: any, application: any, tree: any): Scope | nul
   if (WORKLOADS.includes(kind)) {
     const { template } = kind === "CronJob" ? resource.spec.jobTemplate.spec : resource.spec;
     return {
-      workloads,
+      query,
       perContainer: false,
       batch: kind === "Job" || kind === "CronJob",
       // a Rollout may take its template from a Deployment
@@ -70,7 +113,7 @@ export function scopeOf(resource: any, application: any, tree: any): Scope | nul
     return null;
   }
   return {
-    workloads: nodes.map((node: any) => `${node.kind}/${node.namespace}/${node.name}`).sort(),
+    query: { workloads: nodes.map((node: any) => `${node.kind}/${node.namespace}/${node.name}`).sort().join(",") },
     perContainer: false,
     batch: false,
     resources: {},

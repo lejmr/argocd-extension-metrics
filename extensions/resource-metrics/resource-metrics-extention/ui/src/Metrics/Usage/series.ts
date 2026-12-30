@@ -28,11 +28,9 @@ export function parseInterval(interval: string): number {
   return value ? Number(value) * units[unit] : 3600;
 }
 
-// The window is longer than the step, so short intervals still hold enough samples.
-export function resolution(seconds: number): { step: number; window: number } {
+export function stepFor(seconds: number): number {
   // 120, 180, 288 and 336 points for 1h, 6h, 24h and 7d
-  const step = STEPS.find((s) => seconds / s <= MAX_POINTS) || STEPS[STEPS.length - 1];
-  return { step, window: Math.max(step, Math.min(4 * step, 600)) };
+  return STEPS.find((step) => seconds / step <= MAX_POINTS) || STEPS[STEPS.length - 1];
 }
 
 export async function loadUsage(
@@ -42,7 +40,7 @@ export async function loadUsage(
   signal: AbortSignal
 ): Promise<UsageData> {
   const seconds = parseInterval(interval);
-  const { step, window } = resolution(seconds);
+  const step = stepFor(seconds);
   // the server aligns the points to the step, too
   const end = Math.floor(Date.now() / 1000 / step) * step;
   const applicationName = application.metadata.name;
@@ -50,10 +48,9 @@ export async function loadUsage(
   const query = new URLSearchParams({
     application_name: applicationName,
     project,
-    workloads: scope.workloads.join(","),
+    ...scope.query,
     duration: `${seconds}s`,
     step: `${step}s`,
-    window: `${window}s`,
     end: String(end),
   });
   if (total) {
@@ -74,8 +71,13 @@ export async function loadUsage(
       }
       return ((await response.json()).data || []).map(({ metric, values }: any): Series => ({
         name: metric[graph.metricName] || TOTAL,
-        points: new Map(values.map(([time, value]: [number, string]) => [time, Number(value)])),
-      }));
+        points: new Map(
+          values
+            .map(([time, value]: [number, string]): [number, number] => [time, Number(value)])
+            // a division by zero is a gap in the line
+            .filter(([, value]: [number, number]) => Number.isFinite(value))
+        ),
+      })).filter((s: Series) => s.points.size > 0);
     })
   );
   return {

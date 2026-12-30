@@ -11,6 +11,10 @@
     --usage-series-5: #e24d8b; --usage-series-6: #0aac23; --usage-series-7: #9887ef; --usage-series-8: #eb6263;
   }
 
+  // several rows in one tab
+  + .usage-metrics { margin-top: 24px; }
+  h5 { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: inherit; }
+
   nav {
     display: flex;
     gap: 4px;

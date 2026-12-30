@@ -10,9 +10,11 @@ const REFRESH_MS = 60000;
 // A row of graphs with graphType "usage": the pods of a workload or of the whole application,
 // as one sum or one by one, together with their requests and limits.
 export const Usage = ({ application, resource, tree, row, interval }: any) => {
-  const scope = scopeOf(resource, application, tree);
+  const scope = scopeOf(row, resource, application, tree);
   if (!scope) {
-    return <p>No pods to measure here. Open the application, a workload or a pod.</p>;
+    return row.scope === "ingress"
+      ? <p>No ingress here.</p>
+      : <p>No pods to measure here. Open the application, a workload or a pod.</p>;
   }
   return <UsageCharts application={application} resource={resource} row={row} interval={interval} scope={scope} />;
 };
@@ -42,7 +44,7 @@ const UsageCharts = ({ application, resource, row, interval, scope }: {
       controller.abort();
       clearInterval(timer);
     };
-  }, [application.metadata.name, resource.kind, row, JSON.stringify(scope.workloads), scope.batch, total, interval]);
+  }, [application.metadata.name, resource.kind, row, JSON.stringify(scope.query), scope.batch, total, interval]);
 
   const { data, error } = state;
   const view = useMemo(() => {
@@ -53,16 +55,20 @@ const UsageCharts = ({ application, resource, row, interval, scope }: {
     return { names, series: graphs.map((graph) => foldOther(data.series[graph.name], names)) };
   }, [data]);
 
+  const empty = row.scope === "ingress"
+    ? "No requests in this time range, or Prometheus does not scrape the ingress controller"
+    : scope.batch ? "No data. Runs of a few seconds can end before they are measured." : "No data in this time range";
   const button = (label: string, pressed: boolean, onClick: () => void) => (
     <button type="button" aria-pressed={pressed} onClick={onClick}>{label}</button>
   );
 
   return (
     <div className="usage-metrics">
+      {row.title && <h5>{row.title}</h5>}
       {canTotal && (
         <nav>
           {button("Total", !split, () => setSplit(false))}
-          {button("By pod", split, () => setSplit(true))}
+          {button(`By ${graphs[0].metricName}`, split, () => setSplit(true))}
         </nav>
       )}
       {error && <p role="alert">Metrics could not be loaded: {error}</p>}
@@ -80,7 +86,7 @@ const UsageCharts = ({ application, resource, row, interval, scope }: {
                 references={total ? timesPods(references, scope.count) : references}
                 data={data}
                 names={view.names}
-                empty={scope.batch ? "No data. Runs of a few seconds can end before they are measured." : "No data in this time range"}
+empty={empty}
                 hover={hover}
                 setHover={setHover}
               />

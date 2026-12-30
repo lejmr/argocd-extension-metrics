@@ -7,6 +7,8 @@ import type { References } from "./scope";
 const BOX = { left: 66, right: 10, top: 12, bottom: 22, height: 170 };
 const NAME_TAIL = 6;
 
+const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+
 function useWidth(): [React.RefObject<HTMLDivElement>, number] {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -151,6 +153,7 @@ export const UsageChart = ({ graph, by, series, references, data, names, empty, 
               <th>{hover === null ? "Now" : "At cursor"}</th>
               <th>Average</th>
               <th>Max</th>
+              {graph.showCount && <th>Count</th>}
               {extra.map(([label]) => <th key={label}>{label}</th>)}
             </tr>
           </thead>
@@ -169,8 +172,9 @@ export const UsageChart = ({ graph, by, series, references, data, names, empty, 
                   </td>
                   {/* a pod that is gone has no "now" */}
                   <td><strong>{cell(s.points.get(hover === null ? end : hover))}</strong></td>
-                  <td>{cell(values.reduce((a, b) => a + b, 0) / values.length)}</td>
+                  <td>{cell(sum(values) / values.length)}</td>
                   <td>{cell(maxOf(s.points))}</td>
+                  {graph.showCount && <td>{Math.round(sum(values) * step).toLocaleString()}</td>}
                   {extra.map(([label, limits]) => <td key={label}>{cell(referenceFor(limits, s.name))}</td>)}
                 </tr>
               );

@@ -1,9 +1,8 @@
 package server
 
 import (
-	"fmt"
-
 	"github.com/prometheus/common/config"
+	"github.com/prometheus/common/model"
 )
 
 type Threshold struct {
@@ -27,15 +26,19 @@ type Graph struct {
 	// TotalQueryExpression is used instead of QueryExpression when the user wants one sum of all pods.
 	TotalQueryExpression string `json:"totalQueryExpression,omitempty"`
 	// Resource is "cpu" or "memory" for a usage graph that shows the requests and limits of the workload.
-	Resource      string `json:"resource,omitempty"`
+	Resource string `json:"resource,omitempty"`
+	// ShowCount adds the number of events in the whole interval to a usage graph of a rate per second.
+	ShowCount     bool   `json:"showCount,omitempty"`
 	YAxisUnit     string `json:"yAxisUnit"`
 	ValueRounding int    `json:"valueRounding"`
 }
 
 type Row struct {
-	Name   string   `json:"name"`
-	Title  string   `json:"title"`
-	Tab    string   `json:"tab"`
+	Name  string `json:"name"`
+	Title string `json:"title"`
+	Tab   string `json:"tab"`
+	// Scope is "ingress" for a row about the ingresses of a resource instead of its pods.
+	Scope  string   `json:"scope,omitempty"`
 	Graphs []*Graph `json:"graphs"`
 }
 
@@ -76,7 +79,6 @@ type Application struct {
 
 func (a Application) getDashBoard(groupKind string) *Dashboard {
 	for _, dash := range a.Dashboards {
-		fmt.Println(dash.GroupKind, groupKind)
 		if dash.GroupKind == groupKind {
 			return dash
 		}
@@ -89,11 +91,15 @@ type provider struct {
 	Address   string           `json:"address"`
 	Default   bool             `json:"default"`
 	TLSConfig config.TLSConfig `json:"TLSConfig"`
+	// ScrapeInterval is how often Prometheus reads the metrics, 30s when it is not set.
+	ScrapeInterval model.Duration `json:"scrapeInterval"`
 }
 
 type MetricsConfigProvider struct {
 	Applications []Application `json:"applications"`
 	Provider     provider      `json:"provider"`
+	// Tabs are added to the dashboards, only with Prometheus.
+	Tabs []*Tab `json:"tabs"`
 }
 
 func (p *MetricsConfigProvider) getApp(name string) *Application {

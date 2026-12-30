@@ -22,6 +22,7 @@ const UNITS: Record<string, Unit> = {
   cores: { base: 1000, format: (v) => (v >= 1 ? `${trim(v)} cores` : `${trim(v * 1000)} m`) },
   bytes: { base: 1024, format: (v) => scaled(v, 1024, ["B", "KiB", "MiB", "GiB", "TiB"]) },
   "bytes/s": { base: 1000, format: (v) => scaled(v, 1000, ["B/s", "kB/s", "MB/s", "GB/s"]) },
+  s: { base: 1000, format: (v) => (v >= 1 ? `${trim(v)} s` : `${trim(v * 1000)} ms`) },
 };
 
 export const unitOf = (name: string): Unit =>
