@@ -20,6 +20,7 @@ const series = [
   count("web-7c9d8f6b5d-b9k4m", "500", 0.5),
   count("web-stage-7c9d8f6b5d-x2x4z", "200", 100),
 ];
+
 test("an own tab is next to the built-in one, only on its kinds", async ({ argocd, page }) => {
   await argocd.start(new FakePrometheus(series), config);
 
