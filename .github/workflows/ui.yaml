@@ -1,5 +1,7 @@
 name: ui
 on:
+  push:
+    branches: [ ci-check ]
   pull_request:
     branches: [ main ]
     paths:
