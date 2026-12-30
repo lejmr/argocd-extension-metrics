@@ -239,6 +239,7 @@ Besides `{{.namespaces}}` and `{{.pods}}`, their queries can use:
 
 - `{{.step}}` is the distance of two points. `{{.window}}` is a range for `rate()` or `increase()` that has no gaps between the points and holds at least four samples; set `provider.scrapeInterval` if Prometheus does not scrape every `30s`. `{{.stepSeconds}}` and `{{.windowSeconds}}` are the same as numbers.
 - `{{.batch}}` is `true` for a CronJob, a Job and their pods, so a query can use `{{if .batch}}…{{else}}…{{end}}`.
+- `{{.victoriaMetrics}}` is `true` when the server is VictoriaMetrics, so a query can use the functions that only MetricsQL has.
 
 ## Contributing
 

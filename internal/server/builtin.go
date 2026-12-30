@@ -96,7 +96,8 @@ func perSecond(series, label string) string {
 	before := fmt.Sprintf("%s (%s offset {{.window}} and max_over_time(%s[{{.window}}]))", sum, series, series)
 	batch := fmt.Sprintf("(%s - (%s or %s * 0))", last, before, last)
 	return strings.Join([]string{
-		"{{if .batch}}", batch,
+		"{{if and .batch .victoriaMetrics}}", fmt.Sprintf("%s (increase_pure(%s[{{.window}}]))", sum, series),
+		"{{else if .batch}}", batch,
 		"{{else}}", fmt.Sprintf("%s (increase(%s[{{.window}}]))", sum, series),
 		"{{end}} / {{.windowSeconds}}",
 	}, "")
