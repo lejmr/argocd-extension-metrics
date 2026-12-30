@@ -172,6 +172,14 @@ A StatefulSet with such a dashboard for the CPU and memory:
 
 ![Metrics tab of a StatefulSet](./docs/images/statefulset.png)
 
+The Deployment `web` with `{{.name}}` in the queries, together with a pod of `web-stage`:
+
+![Pods selected by the name](./docs/images/pods-by-name.png)
+
+The same with `{{.namespaces}}` and `{{.pods}}`:
+
+![The exact pods of the Deployment](./docs/images/exact-pods.png)
+
 The server reads `config.json` once at startup. The install manifest also mounts that file with `subPath`, so Kubernetes will not refresh it in a running container. After editing the ConfigMap, roll the server:
 
 ```sh
