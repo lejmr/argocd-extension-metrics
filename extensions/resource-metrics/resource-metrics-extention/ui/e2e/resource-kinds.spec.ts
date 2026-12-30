@@ -44,7 +44,7 @@ test("a resource without pods has no Metrics tab", async ({ argocd }) => {
 });
 
 test("the example configuration has graphs for every kind", async ({ argocd, page }) => {
-  const manifest = fs.readFileSync(path.join(__dirname, "../../../../../manifests/configmap.yaml"), "utf8");
+  const manifest = fs.readFileSync(path.join(__dirname, "../../../../../manifests/example-configmap.yaml"), "utf8");
   const { applications } = JSON.parse(manifest.split("config.json: |")[1]).prometheus;
   await argocd.start(new FakePrometheus(), { applications });
 

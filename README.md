@@ -39,6 +39,9 @@ This is a whole application, as one sum and by pod:
 
 ### Install UI extension
 
+The extension and the server belong together: install both from the same release. An older extension does not know
+the built-in dashboards.
+
 The UI extension needs to be installed by mounting the React component
 in Argo CD API server. This process can be automated by using the
 [argocd-extension-installer][1]. This installation method will run an
@@ -122,7 +125,7 @@ extension.config: |-
 
 ## Configuration
 
-To replace the built-in dashboard of a kind with your own, create the ConfigMap `argocd-metrics-server-configmap` with the key `config.json`; `manifests/example-configmap.yaml` is an example. A graph shows "Metric unavailable" when its query does not match anything in Prometheus.
+To replace the built-in dashboard of a kind with your own, put it into `config.json` in the ConfigMap `argocd-metrics-server-configmap`; `manifests/example-configmap.yaml` is an example. A graph shows "Metric unavailable" when its query does not match anything in Prometheus.
 
 ```json
 {
@@ -225,7 +228,7 @@ Besides `{{.namespaces}}` and `{{.pods}}`, their queries can use:
 
 ## Contributing
 
-- `make test` runs the tests of the server.
+- `make test` runs the tests of the server, and the built-in queries in the query engine of Prometheus (`test/promql`).
 - `yarn build && yarn test` in `extensions/resource-metrics/resource-metrics-extention/ui` checks in a browser what the Metrics tab shows. The UI and the server are real, Prometheus is a fake with a few series. Run `yarn playwright install chromium` before the first time.
 
 [1]: https://github.com/argoproj-labs/argocd-extension-installer

@@ -160,9 +160,12 @@ test("a row can mix usage graphs with others, and the interval can be changed", 
 });
 
 test("a default dashboard is not used for an application", async ({ argocd, page }) => {
-  await argocd.start(new FakePrometheus(series), { applications: [{ default: true, defaultDashboard: dashboard }] });
+  const titled = { ...dashboard, rows: [{ name: "usage", graphs: [{ ...dashboard.rows[0].graphs[0], title: "Of one workload" }] }] };
+  await argocd.start(new FakePrometheus(series), { applications: [{ default: true, defaultDashboard: titled }] });
 
+  await argocd.open(web);
+  await expect(page.getByText("Of one workload")).toBeVisible();
   await argocd.open(application, tree);
-
-  await expect(page.getByText("No metrics to display")).toBeVisible();
+  await expect(page.locator("section").first()).toBeVisible();
+  await expect(page.getByText("Of one workload")).toHaveCount(0);
 });
