@@ -37,6 +37,7 @@ type PrometheusProvider struct {
 	logger   *zap.SugaredLogger
 	provider v1.API
 	config   *MetricsConfigProvider
+	vm       victoriaMetrics
 }
 
 func (pp *PrometheusProvider) getType() string {
@@ -99,6 +100,10 @@ func executeGraphQuery(ctx *gin.Context, queryExpression string, query url.Value
 		return nil, nil, err
 	}
 	addResolution(variables, r.Step, pp.config.Provider.ScrapeInterval)
+	delete(variables, "victoriaMetrics")
+	if pp.vm.detect(ctx, pp.provider) {
+		variables["victoriaMetrics"] = "true"
+	}
 
 	buf := new(bytes.Buffer)
 	err = tmpl.Execute(buf, variables)
