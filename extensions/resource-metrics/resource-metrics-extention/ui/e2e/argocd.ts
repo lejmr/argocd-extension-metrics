@@ -68,16 +68,17 @@ export class ArgoCD {
 
   constructor(private page: Page) {}
 
-  // start runs the real metrics server with this config.json in front of a fake Prometheus
-  async start(prometheus: FakePrometheus, config: any) {
+  // start runs the real metrics server in front of a fake Prometheus, with a config.json only if there is a config
+  async start(prometheus: FakePrometheus, config?: any) {
     const address = await prometheus.start();
     this.stops.push(() => prometheus.stop());
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), "metrics-server-"));
     this.stops.push(() => fs.rmSync(directory, { recursive: true, force: true }));
-    fs.mkdirSync(path.join(directory, "app"));
-    const provider = { name: "default", default: true, address };
-    fs.writeFileSync(path.join(directory, "app/config.json"), JSON.stringify({ prometheus: { provider, ...config } }));
-    const metrics = await this.runServer(directory, []);
+    if (config) {
+      fs.mkdirSync(path.join(directory, "app"));
+      fs.writeFileSync(path.join(directory, "app/config.json"), JSON.stringify({ prometheus: config }));
+    }
+    const metrics = await this.runServer(directory, [`-prometheus-address=${address}`]);
     await this.page.goto(await this.serve(metrics));
   }
 
