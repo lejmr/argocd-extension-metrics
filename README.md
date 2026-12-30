@@ -31,9 +31,19 @@ the cAdvisor metrics that Prometheus reads from the kubelets. The server expects
 `http://prometheus-operated.monitoring.svc.cluster.local:9090`. If yours is elsewhere, change
 `-prometheus-address` in `manifests/deployment.yaml`. A server with the same API, such as VictoriaMetrics or Thanos, works, too.
 
+This is a whole application, as one sum and by pod:
+
+![Built-in dashboard of an application](./docs/images/application.png)
+
+![Built-in dashboard of an application by pod](./docs/images/application-by-pod.png)
+
 An Ingress, a Traefik IngressRoute and an application that has one of them also show an **Ingress** tab with the number of requests,
 the share of errors, the response time and the data sent. It needs Prometheus to scrape ingress-nginx or Traefik.
 Traefik counts requests by service, so two ingresses in front of the same service show the same numbers.
+
+![Metrics of an Ingress](./docs/images/ingress.png)
+
+![Ingress tab of an application](./docs/images/application-ingress.png)
 
 ### Install UI extension
 
@@ -170,6 +180,18 @@ To replace the built-in dashboard of a kind with your own, create the ConfigMap 
 - `queryExpression` is PromQL. `{{.name}}`, `{{.namespace}}`, `{{.application_name}}`, `{{.project}}`, and `{{.duration}}` are filled in from the resource being viewed. `{{.name}}` is the resource name plus `.*`. `{{.pods}}` and `{{.namespaces}}` are regular expressions that match only the pods of the resource, including the ones that are already gone: the pods of `web-stage` do not show up under `web`. Use them instead of `{{.name}}` for metrics with a `pod` label.
 - `provider.address` is the Prometheus URL reachable from the metrics server. Without it, `-prometheus-address` is used.
 
+A StatefulSet with such a dashboard for the CPU and memory:
+
+![Metrics tab of a StatefulSet](./docs/images/statefulset.png)
+
+The Deployment `web` with `{{.name}}` in the queries, together with a pod of `web-stage`:
+
+![Pods selected by the name](./docs/images/pods-by-name.png)
+
+The same with `{{.namespaces}}` and `{{.pods}}`:
+
+![The exact pods of the Deployment](./docs/images/exact-pods.png)
+
 The server reads `config.json` once at startup. After editing the ConfigMap, roll the server:
 
 ```sh
@@ -206,6 +228,10 @@ This is a complete `config.json`:
 }
 ```
 
+A tab like this, here with a second graph:
+
+![Own tab next to the built-in one](./docs/images/own-tab.png)
+
 - `kinds` are the same values as `groupKind`. Without them the tab is shown everywhere.
 - A graph is a [usage graph](#usage-graphs) unless it has another `graphType`.
 - `title` of a row is optional.
@@ -216,6 +242,10 @@ This is a complete `config.json`:
 A row whose graphs all have `"graphType": "usage"` shows a workload or the whole application, as one sum
 (**Total**) or **By pod**, with a table of the current, average and maximum values. Pods that are already gone,
 for example from an older ReplicaSet, are included.
+
+![Usage graphs of a Deployment as one sum](./docs/images/usage-total.png)
+
+![Usage graphs of a Deployment by pod](./docs/images/usage-by-pod.png)
 
 ```json
 {
