@@ -28,7 +28,12 @@ const PAGE = `<!doctype html><meta charset="utf-8"><div id="root"></div>
     const [group] = props.resource.apiVersion.includes("/") ? props.resource.apiVersion.split("/") : [""];
     const found = extensions.filter((e) => (e.group === "*" || e.group === group) && e.kind === props.resource.kind);
     const root = document.getElementById("root");
-    ReactDOM.unmountComponentAtNode(root);
+    // like in Argo CD, a new tree comes to a component that stays
+    const opened = JSON.stringify(props.resource);
+    if (opened !== window.opened) {
+      ReactDOM.unmountComponentAtNode(root);
+    }
+    window.opened = opened;
     if (found.length) {
       ReactDOM.render(React.createElement(found[0].component, props), root);
     }
@@ -110,11 +115,14 @@ export class ArgoCD {
       if (SCRIPTS[url]) {
         response.end(fs.readFileSync(path.join(UI, SCRIPTS[url])));
       } else if (url.startsWith("/extensions/metrics/")) {
-        const options = { host: "127.0.0.1", port: metrics, path: url.slice("/extensions/metrics".length), headers: request.headers };
-        http.get(options, (answer) => {
+        const { method, headers } = request;
+        const options = { host: "127.0.0.1", port: metrics, path: url.slice("/extensions/metrics".length), method, headers };
+        const forwarded = http.request(options, (answer) => {
           response.writeHead(answer.statusCode!, answer.headers);
           answer.pipe(response);
-        }).on("error", () => response.writeHead(502).end());
+        });
+        forwarded.on("error", () => response.writeHead(502).end());
+        request.pipe(forwarded);
       } else if (url.startsWith("/api/")) {
         response.end('{"items": null}');
       } else {

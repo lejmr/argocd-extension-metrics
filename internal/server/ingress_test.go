@@ -21,6 +21,12 @@ func TestIngressSelectors(t *testing.T) {
 		assert.False(t, traefik.MatchString(name), name)
 	}
 
+	// the same service behind an IngressRoute is not counted for an Ingress
+	selectors, err = ingressSelectors("Ingress/a/shop", "a/web/80")
+	require.NoError(t, err)
+	assert.Regexp(t, "^(?:"+selectors["traefikServices"]+")$", "a-web-80@kubernetes")
+	assert.NotRegexp(t, "^(?:"+selectors["traefikServices"]+")$", "a-web-80@kubernetescrd")
+
 	// an empty pattern would match the series without the label
 	selectors, err = ingressSelectors("", "")
 	require.NoError(t, err)
