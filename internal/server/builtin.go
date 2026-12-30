@@ -58,8 +58,7 @@ func resourcesRow(groupKind string) *Row {
 	})
 	memory.Resource = "memory"
 	return &Row{
-		Name:  "resources",
-		Title: "Resources",
+		Name: "resources",
 		Graphs: []*Graph{
 			cpu,
 			memory,

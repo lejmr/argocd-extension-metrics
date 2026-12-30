@@ -94,6 +94,8 @@ type provider struct {
 type MetricsConfigProvider struct {
 	Applications []Application `json:"applications"`
 	Provider     provider      `json:"provider"`
+	// Tabs are added to the dashboards, only with Prometheus.
+	Tabs []*Tab `json:"tabs"`
 }
 
 func (p *MetricsConfigProvider) getApp(name string) *Application {

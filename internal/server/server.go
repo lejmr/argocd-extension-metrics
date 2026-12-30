@@ -267,8 +267,13 @@ func (ms *O11yServer) readConfig(path string) error {
 	if ms.config.Prometheus == nil && ms.config.Wavefront == nil {
 		ms.config.Prometheus = &MetricsConfigProvider{}
 	}
-	if prometheus := ms.config.Prometheus; prometheus != nil && prometheus.Provider.Address == "" {
-		prometheus.Provider.Address = ms.prometheusAddress
+	if prometheus := ms.config.Prometheus; prometheus != nil {
+		if prometheus.Provider.Address == "" {
+			prometheus.Provider.Address = ms.prometheusAddress
+		}
+		if err := prepareTabs(prometheus.Tabs); err != nil {
+			return fmt.Errorf("invalid config: %w", err)
+		}
 	}
 	return nil
 }

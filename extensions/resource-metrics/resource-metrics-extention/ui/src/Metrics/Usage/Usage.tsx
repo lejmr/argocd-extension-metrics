@@ -59,6 +59,7 @@ const UsageCharts = ({ application, resource, row, interval, scope }: {
 
   return (
     <div className="usage-metrics">
+      {row.title && <h5>{row.title}</h5>}
       {canTotal && (
         <nav>
           {button("Total", !split, () => setSplit(false))}

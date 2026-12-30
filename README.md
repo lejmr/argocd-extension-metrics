@@ -172,6 +172,40 @@ The server reads `config.json` once at startup. After editing the ConfigMap, rol
 kubectl rollout restart deployment/argocd-metrics-server
 ```
 
+### Your own tabs
+
+`tabs` adds more tabs next to the built-in one, for example for the metrics of your framework or message queue.
+This is a complete `config.json`:
+
+```json
+{
+  "prometheus": {
+    "tabs": [
+      {
+        "name": "HTTP server",
+        "kinds": ["deployment", "application"],
+        "rows": [
+          {
+            "graphs": [
+              {
+                "title": "Requests",
+                "metricName": "status",
+                "yAxisUnit": "req/s",
+                "queryExpression": "sum by (status) (rate(http_server_requests_seconds_count{namespace=~\"{{.namespaces}}\",pod=~\"{{.pods}}\"}[{{.window}}]))"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+- `kinds` are the same values as `groupKind`. Without them the tab is shown everywhere.
+- A graph is a [usage graph](#usage-graphs) unless it has another `graphType`.
+- `title` of a row is optional.
+
 ### Usage graphs
 
 A row whose graphs all have `"graphType": "usage"` shows a workload or the whole application, as one sum

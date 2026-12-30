@@ -43,14 +43,17 @@ func (pp *PrometheusProvider) getType() string {
 	return PROMETHEUS_TYPE
 }
 
-// dashboard returns the configured dashboard, or the built-in one for a kind that has none.
+// dashboard returns the configured dashboard, or the built-in one for a kind that has none,
+// and the additional tabs of the kind.
 func (pp *PrometheusProvider) dashboard(appName, groupKind string) *Dashboard {
+	var dash *Dashboard
 	if app := pp.config.getApp(appName); app != nil {
-		if dash := app.getDashBoard(groupKind); dash != nil {
-			return dash
-		}
+		dash = app.getDashBoard(groupKind)
 	}
-	return builtinDashboard(groupKind)
+	if dash == nil {
+		dash = builtinDashboard(groupKind)
+	}
+	return withTabs(dash, groupKind, pp.config.Tabs)
 }
 
 // getDashboard returns the dashboard configuration for the specified application
