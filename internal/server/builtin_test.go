@@ -25,7 +25,7 @@ func TestNoConfiguration(t *testing.T) {
 	ms := newTestServer(t, "")
 	assert.Equal(t, "http://prometheus", ms.config.Prometheus.Provider.Address)
 	pp := NewPrometheusProvider(ms.config.Prometheus, ms.logger)
-	for kind := range podSuffixes {
+	for kind := range podNames {
 		assert.NotNil(t, pp.dashboard("app", kind), kind)
 	}
 	assert.NotNil(t, pp.dashboard("app", "application"))

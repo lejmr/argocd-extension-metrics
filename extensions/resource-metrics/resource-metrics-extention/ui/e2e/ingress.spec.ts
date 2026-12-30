@@ -87,3 +87,40 @@ for (const kind of ["Pod", "Deployment"]) {
     await expect(page.getByText("Requests")).toHaveCount(0);
   });
 }
+
+test("the Ingress tab appears when the tree is loaded later", async ({ argocd, page }) => {
+  await argocd.start(prometheus(web));
+
+  await argocd.open(application, { nodes: [] });
+  await expect(page.getByText("No pods to measure here")).toBeVisible();
+  await expect(page.getByText("Ingress", { exact: true })).toHaveCount(0);
+
+  await argocd.open(application, { nodes: [workload, ...ingressNodes] });
+  await expect(page.locator(".application-metrics__Tab")).toHaveText(["Resources", "Ingress"]);
+});
+
+test("a route to more services shows them, and nothing of the Ingress to the same one", async ({ argocd, page }) => {
+  const services = [{ name: "web", port: 80 }, { name: "api", namespace: "other", port: 8080 }];
+  const route = { ...resource("IngressRoute", "shop", { routes: [{ services }] }), apiVersion: "traefik.io/v1alpha1" };
+  await argocd.start(prometheus([...web, ...traefik("shop-web-80@kubernetescrd", "200", 2), ...traefik("other-api-8080@kubernetescrd", "200", 3)]));
+
+  await argocd.open(route);
+
+  await expect(page.locator("tbody tr").first()).toHaveText(/^2xx\s*5 req\/s/);
+});
+
+test("rows of an own tab are not mixed up with the ingresses", async ({ argocd, page }) => {
+  const graph = { title: "Own", metricName: "status", queryExpression: "sum by (status) (up)" };
+  await argocd.start(prometheus(web), { tabs: [{ name: "HTTP", rows: [{ graphs: [graph] }, { scope: "ingress", graphs: [{ ...graph, title: "Of ingresses" }] }] }] });
+
+  // an Ingress that is named like the application has no pods
+  await argocd.open({ ...ingress, metadata: { ...ingress.metadata, name: application.metadata.name } }, { nodes: [workload] });
+  await page.getByText("HTTP", { exact: true }).click();
+  await expect(page.getByText("No pods to measure here")).toBeVisible();
+  await expect(page.getByText("Of ingresses")).toBeVisible();
+
+  await argocd.open(resource("Deployment", "web"));
+  await page.getByText("HTTP", { exact: true }).click();
+  await expect(page.getByText("Own", { exact: true })).toBeVisible();
+  await expect(page.getByText("Of ingresses")).toHaveCount(0);
+});

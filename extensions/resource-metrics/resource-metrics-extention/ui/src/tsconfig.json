@@ -11,7 +11,7 @@
     "noUnusedLocals": true,
     "declaration": false,
     "allowSyntheticDefaultImports": true,
-    "lib": ["es2019", "dom"],
+    "lib": ["es2020", "dom"],
     "resolveJsonModule": true
   },
   "include": ["./**/*"],

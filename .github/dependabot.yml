@@ -21,6 +21,15 @@ updates:
           - github.com/prometheus/common
           - github.com/stretchr/testify
           - go.uber.org/zap
+  # Only the tests of the queries use this module.
+  - package-ecosystem: gomod
+    directory: /test/promql
+    schedule:
+      interval: monthly
+    groups:
+      promql-tests:
+        patterns:
+          - "*"
   - package-ecosystem: github-actions
     directory: /
     schedule:

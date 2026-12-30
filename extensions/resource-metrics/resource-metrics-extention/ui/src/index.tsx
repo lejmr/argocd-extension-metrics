@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useEffect, useState } from "react";
 import Metrics from "./Metrics/Metrics";
+import { REGISTERED } from "./kinds";
 import "./styles.scss";
 
 export const roundNumber = (num: number, dig: number): number => {
@@ -75,20 +76,7 @@ export const component = Extension;
 
 // Register the component extension in ArgoCD
 ((window: any) => {
-  const kinds: Array<[string, string]> = [
-    ["*", "Rollout"],
-    ["", "Pod"],
-    ["*", "Deployment"],
-    ["apps", "StatefulSet"],
-    ["apps", "DaemonSet"],
-    ["apps", "ReplicaSet"],
-    ["batch", "CronJob"],
-    ["batch", "Job"],
-    ["argoproj.io", "Application"],
-    ["networking.k8s.io", "Ingress"],
-    ["traefik.io", "IngressRoute"],
-  ];
-  kinds.forEach(([group, kind]) =>
+  REGISTERED.forEach(({ group, kind }) =>
     window?.extensionsAPI?.registerResourceExtension(component, group, kind, "Metrics", { icon: "fa fa-chart-area" })
   );
 })(window);

@@ -8,6 +8,16 @@ import { getDashBoard } from "./client";
 import Usage from "./Usage/Usage";
 import { scopeOf } from "./Usage/scope";
 
+const isUsage = (graph: any) => graph.graphType === "usage";
+
+// Usage graphs share their data and are drawn together, so a row that mixes them with others becomes two.
+const separateUsage = (row: any) => {
+  const usage = row.graphs?.filter(isUsage) || [];
+  return usage.length === 0 || usage.length === row.graphs.length
+    ? [row]
+    : [{ ...row, graphs: row.graphs.filter((graph: any) => !isUsage(graph)) }, { ...row, title: "", graphs: usage }];
+};
+
 export const Metrics = ({
   application,
   resource,
@@ -32,8 +42,15 @@ export const Metrics = ({
   const applicationNamespace = application?.metadata?.namespace || "";
   const project = application?.spec?.project || "";
   const uid = application?.metadata?.uid || "";
-  // the server turns it into the {{.namespaces}} and {{.pods}} of the queries
-  const workloads = resource.kind === "Application" ? "" : `${resource.kind}/${namespace}/${resourceName}`;
+  // An application without an ingress does not need the tab for it. The tree may come later than the dashboard.
+  const rows: any[] = (dashboard?.rows || []).filter(
+    (row: any) => row.scope !== "ingress" || scopeOf(row, resource, application, tree)
+  );
+  const tabs: string[] = (dashboard?.tabs || []).filter(
+    (tab: string) => rows.some((row) => row.tab === tab) || !dashboard.rows?.some((row: any) => row.tab === tab)
+  );
+  // one tab that is left is not worth a button
+  const hasTabs = tabs.length > 1 || (tabs.length === 1 && dashboard.tabs.length === 1);
 
   useEffect(() => {
     getDashBoard({
@@ -51,15 +68,7 @@ export const Metrics = ({
       .then((data: any) => {
         setIsLoading(false);
         setHasMetrics(true);
-        // an application without an ingress does not need the tab for it
-        const rows = data?.rows?.filter(
-          (row: any) => row.scope !== "ingress" || scopeOf(row, resource, application, tree)
-        );
-        const used = data?.tabs?.filter((tab: string) =>
-          rows.some((row: any) => row.tab === tab) || !data.rows.some((row: any) => row.tab === tab)
-        );
-        data = { ...data, rows, tabs: used?.length === 1 && used.length < data.tabs.length ? [] : used };
-        setDashboard(data);
+        setDashboard({ ...data, rows: data?.rows?.flatMap(separateUsage) });
         setIntervals(data?.intervals || []);
         if (data?.tabs?.length) {
           setSelectedTab(data.tabs[0]);
@@ -74,9 +83,9 @@ export const Metrics = ({
 
   return (
     <div>
-      {dashboard?.tabs?.length && (
+      {hasTabs && (
         <div className="application-metrics__Tabs">
-          {dashboard?.tabs?.map((tab: string) => {
+          {tabs.map((tab: string) => {
             return (
               <div
                 className={`application-metrics__Tab ${selectedTab === tab ? "active" : ""
@@ -90,9 +99,7 @@ export const Metrics = ({
               </div>
             );
           })}
-          {dashboard?.rows?.filter(
-            (r: any) => !dashboard?.tabs?.includes(r.tab)
-          )?.length > 0 && (
+          {rows.some((row) => !tabs.includes(row.tab)) && (
               <div
                 className={`application-metrics__Tab ${selectedTab === "More" ? "active" : ""
                   }`}
@@ -109,24 +116,22 @@ export const Metrics = ({
 
       {!isLoading &&
         dashboard?.rows &&
-        dashboard?.tabs?.length > 0 &&
-        !dashboard?.rows?.filter(
-          (r: any) => dashboard?.tabs?.includes(r.tab) || selectedTab === "More"
-        )?.length && (
+        hasTabs &&
+        !rows.some((row) => tabs.includes(row.tab) || selectedTab === "More") && (
           <p>
             No charts assigned to the <strong>{selectedTab}</strong> tab.
           </p>
         )}
 
-      {dashboard?.rows?.map((row: any) => {
+      {rows.map((row) => {
         if (
-          dashboard?.tabs?.length &&
+          hasTabs &&
           row?.tab !== selectedTab &&
           !(!row?.tab && selectedTab === "More")
         ) {
           return <></>;
         }
-        if (row?.graphs?.length && row.graphs.every((graph: any) => graph.graphType === "usage")) {
+        if (row?.graphs?.length && row.graphs.every(isUsage)) {
           return (
             <Usage
               key={row.name}
@@ -138,6 +143,8 @@ export const Metrics = ({
             />
           );
         }
+        // the server turns it into the {{.namespaces}}, {{.pods}} and other variables of the queries
+        const selection = new URLSearchParams(scopeOf(row, resource, application, tree)?.query || {});
         return (
           <>
             <div className="application-metrics">
@@ -147,7 +154,7 @@ export const Metrics = ({
               {row?.graphs?.map((graph: any) => {
                 const url = `/extensions/metrics/api/applications/${applicationName}/groupkinds/${resource.kind.toLowerCase()}/rows/${row.name
                   }/graphs/${graph.name
-                  }?name=${resourceName}.*&namespace=${namespace}&application_name=${applicationName}&project=${project}&uid=${uid}&duration=${duration}&workloads=${workloads}`;
+                  }?name=${resourceName || applicationName}.*&namespace=${namespace}&application_name=${applicationName}&project=${project}&uid=${uid}&duration=${duration}&${selection}`;
                 return (
                   <ChartWrapper
                     applicationName={applicationName}
