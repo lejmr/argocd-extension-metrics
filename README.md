@@ -41,6 +41,10 @@ An Ingress, a Traefik IngressRoute and an application that has one of them also 
 the share of errors, the response time and the data sent. It needs Prometheus to scrape ingress-nginx or Traefik.
 Traefik counts requests by service, so two ingresses in front of the same service show the same numbers.
 
+![Metrics of an Ingress](./docs/images/ingress.png)
+
+![Ingress tab of an application](./docs/images/application-ingress.png)
+
 ### Install UI extension
 
 The UI extension needs to be installed by mounting the React component
