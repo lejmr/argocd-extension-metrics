@@ -103,7 +103,11 @@ test("one failed query does not hide the other graphs", async ({ argocd, page })
 
 test("an application with many workloads is sent in the body", async ({ argocd, page }) => {
   const names = Array.from({ length: 200 }, (_, i) => `a-service-with-quite-a-long-name-${i}`);
-  const nodes = names.map((name) => ({ group: "apps", kind: "StatefulSet", namespace: "shop", name }));
+  // Argo CD leaves out the group of the core kinds; what is not a workload must not be asked for
+  const nodes = [
+    ...names.map((name) => ({ group: "apps", kind: "StatefulSet", namespace: "shop", name })),
+    ...["Service", "PersistentVolumeClaim"].map((kind) => ({ kind, namespace: "shop", name: "data" })),
+  ];
   const methods: string[] = [];
   page.on("request", (request) => request.url().includes("/graphs/") && methods.push(request.method()));
   await argocd.start(new FakePrometheus(names.flatMap((name) => pod(`${name}-0`, 0.01, 1))), config);
