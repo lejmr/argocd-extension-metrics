@@ -77,11 +77,20 @@ type Application struct {
 	Dashboards       []*Dashboard `json:"dashboards"`
 }
 
+func hasPodsOfItsOwn(groupKind string) bool {
+	_, ok := podNames[groupKind]
+	return ok
+}
+
 func (a Application) getDashBoard(groupKind string) *Dashboard {
 	for _, dash := range a.Dashboards {
 		if dash.GroupKind == groupKind {
 			return dash
 		}
+	}
+	if !hasPodsOfItsOwn(groupKind) {
+		// a default dashboard is written for the pods of one resource
+		return nil
 	}
 	return a.DefaultDashboard
 }

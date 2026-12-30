@@ -19,7 +19,7 @@ const matchesNothing = "none-"
 //   - ingress-nginx labels its metrics with the namespace and name of the Ingress,
 //   - Traefik with one name made of the service and its port, or of the IngressRoute and a hash of its rule.
 func ingressSelectors(ingresses, services string) (map[string]string, error) {
-	var namespaces, names, traefik []string
+	var namespaces, names, traefik, providers []string
 	for _, ingress := range splitItems(ingresses) {
 		parts := strings.Split(ingress, "/")
 		if len(parts) != 3 || parts[1] == "" || parts[2] == "" {
@@ -27,8 +27,10 @@ func ingressSelectors(ingresses, services string) (map[string]string, error) {
 		}
 		if strings.EqualFold(parts[0], "IngressRoute") {
 			traefik = append(traefik, traefikName(parts[1], parts[2])+"-[0-9a-f]{20}@kubernetescrd")
+			providers = append(providers, "crd")
 			continue
 		}
+		providers = append(providers, "")
 		namespaces = append(namespaces, regexp.QuoteMeta(parts[1]))
 		names = append(names, regexp.QuoteMeta(parts[2]))
 	}
@@ -42,7 +44,7 @@ func ingressSelectors(ingresses, services string) (map[string]string, error) {
 		if len(parts) == 3 && parts[2] != "" {
 			port = traefikName(parts[2])
 		}
-		traefik = append(traefik, traefikName(parts[0], parts[1])+"-"+port+"@kubernetes(crd)?")
+		traefik = append(traefik, traefikName(parts[0], parts[1])+"-"+port+"@kubernetes("+joinPatterns(providers)+")")
 	}
 	return map[string]string{
 		"ingressNamespaces": patternsOrNothing(namespaces),
@@ -86,7 +88,7 @@ func requestRate(nginxMetric, traefikMetric, class string) string {
 	}
 	// Prometheus renames the labels of the controller when it adds the namespace and service that it scrapes
 	return "(" + strings.Join([]string{
-		nginx("namespace"), nginx("exported_namespace"), traefik("service"), traefik("exported_service"),
+		nginx(`exported_namespace="",namespace`), nginx("exported_namespace"), traefik("service"), traefik("exported_service"),
 	}, " or ") + ")"
 }
 

@@ -1,4 +1,5 @@
 import { Page } from "@playwright/test";
+import { REGISTERED } from "../src/kinds";
 import { application, expect, resource, test } from "./argocd";
 import { FakePrometheus } from "./prometheus";
 
@@ -94,4 +95,24 @@ test("a dashboard from the configuration replaces the built-in one of its kind",
 
   await argocd.open(resource("StatefulSet", "db"));
   await expect(page.getByText("Memory (working set)")).toBeVisible();
+});
+
+test("the server has a dashboard for every kind that the UI registers", async ({ argocd, page }) => {
+  await argocd.start(new FakePrometheus());
+
+  for (const { group, kind } of REGISTERED) {
+    const opened = kind === "Application" ? application : { ...resource(kind, "web"), apiVersion: group ? `${group}/v1` : "v1" };
+    expect(await argocd.open(opened, tree), kind).toEqual(["Metrics"]);
+    await expect(page.getByText("7d", { exact: true }), kind).toBeVisible();
+    await expect(page.locator("section").first(), kind).toBeVisible();
+  }
+});
+
+test("the interval of a pod can be changed", async ({ argocd, page }) => {
+  await argocd.start(new FakePrometheus(series));
+
+  await argocd.open(resource("Pod", "db-0"));
+  const reloaded = page.waitForRequest((request) => request.url().includes("duration=604800s"));
+  await page.getByText("7d", { exact: true }).click();
+  await reloaded;
 });

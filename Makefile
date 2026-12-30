@@ -56,6 +56,7 @@ clean-ui:
 .PHONY: test
 test:
 	go test -v ./...
+	cd test/promql && go test -v ./...
 
 .PHONY: image
 image:

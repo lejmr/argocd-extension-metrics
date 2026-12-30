@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"net/http"
 	"net/url"
 	"strconv"
 	"time"
@@ -17,6 +18,34 @@ const (
 	// Prometheus refuses a range query that returns more points per series.
 	maxPoints = 11000
 )
+
+// parseDuration accepts what Go does and also days and weeks, such as "7d".
+func parseDuration(value string) (time.Duration, error) {
+	if duration, err := time.ParseDuration(value); err == nil {
+		return duration, nil
+	}
+	duration, err := model.ParseDuration(value)
+	return time.Duration(duration), err
+}
+
+// queryParameters returns the parameters of the URL and, for a POST, of the form in the body. The UI sends
+// the workloads of a large application there, because proxies do not accept a URL of any length.
+func queryParameters(request *http.Request) (url.Values, error) {
+	parameters := request.URL.Query()
+	if request.Method != http.MethodPost {
+		return parameters, nil
+	}
+	if err := request.ParseForm(); err != nil {
+		return nil, fmt.Errorf("invalid form: %w", err)
+	}
+	for key, values := range request.PostForm {
+		// the application and project in the URL were checked against the headers
+		if !parameters.Has(key) {
+			parameters[key] = values
+		}
+	}
+	return parameters, nil
+}
 
 // queryRange returns the last duration up to now in steps of one minute. A client that asks for
 // its own step gets the points aligned to it, so the charts of one page share the same times.

@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-const ownTab = `"tabs": [{"name": "HTTP", "kinds": ["Deployment", "configmap"], "rows": [{"graphs": [{"title": "Requests", "queryExpression": "up"}]}]}]`
+const ownTab = `"tabs": [{"name": "HTTP", "kinds": ["Deployment", "job"], "rows": [{"graphs": [{"title": "Requests", "queryExpression": "up"}]}]}]`
 
 func TestOwnTab(t *testing.T) {
 	ms := newTestServer(t, `{"prometheus": {`+ownTab+`}}`)
@@ -17,9 +17,8 @@ func TestOwnTab(t *testing.T) {
 	assert.Equal(t, "Resources", dash.getRow("resources").Tab)
 	assert.Equal(t, usageGraph, dash.getRow("tab1-row1").getGraph("graph1").GraphType)
 
-	// other kinds stay as they are, and a kind without pods has only the own tab
+	// other kinds stay as they are
 	assert.Empty(t, pp.dashboard("app", "pod").Tabs)
-	assert.Equal(t, []string{"HTTP"}, pp.dashboard("app", "configmap").Tabs)
 }
 
 func TestOwnTabNextToConfiguredDashboard(t *testing.T) {
@@ -32,7 +31,21 @@ func TestOwnTabNextToConfiguredDashboard(t *testing.T) {
 	}
 }
 
+func TestTabsOfOneName(t *testing.T) {
+	tab := func(name string) *Tab {
+		return &Tab{Name: name, Rows: []*Row{{Graphs: []*Graph{{Title: "Requests", QueryExpression: "up"}}}}}
+	}
+	tabs := []*Tab{tab("Resources"), tab("HTTP"), tab("HTTP")}
+	assert.NoError(t, prepareTabs(tabs))
+	dash := withTabs(builtinDashboard("pod"), "pod", tabs)
+	assert.Equal(t, []string{"Resources", "HTTP"}, dash.Tabs)
+	assert.Len(t, dash.Rows, 4)
+	assert.Equal(t, "HTTP", dash.getRow("tab3-row1").Tab)
+}
+
 func TestInvalidTab(t *testing.T) {
+	valid := []*Row{{Graphs: []*Graph{{Title: "Requests", QueryExpression: "up"}}}}
+	assert.ErrorContains(t, prepareTabs([]*Tab{{Name: "HTTP", Kinds: []string{"Deploymnet"}, Rows: valid}}), "Deploymnet")
 	assert.Error(t, prepareTabs([]*Tab{{Name: "HTTP"}}))
 	assert.Error(t, prepareTabs([]*Tab{{Name: "HTTP", Rows: []*Row{{Graphs: []*Graph{{Title: "Requests"}}}}}}))
 }
