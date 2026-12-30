@@ -57,6 +57,8 @@ const UsageCharts = ({ application, resource, row, interval, scope }: {
 
   const empty = row.scope === "ingress"
     ? "No requests in this time range, or Prometheus does not scrape the ingress controller"
+    : row.scope === "volumes"
+    ? "The kubelet does not measure these volumes, for example those of the type hostPath, or Prometheus does not scrape it"
     : scope.batch ? "No data. Runs of a few seconds can end before they are measured." : "No data in this time range";
   const button = (label: string, pressed: boolean, onClick: () => void) => (
     <button type="button" aria-pressed={pressed} onClick={onClick}>{label}</button>

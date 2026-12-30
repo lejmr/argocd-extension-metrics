@@ -12,6 +12,8 @@ const pod = (name: string, container: string, cpu: number, memory: number) => {
   ];
   return [
     ...used({ ...labels, container }, 1),
+    { metric: "container_fs_reads_bytes_total", labels: { ...labels, container }, value: 1500 * WINDOW },
+    { metric: "container_fs_writes_bytes_total", labels: { ...labels, container }, value: 4000 * WINDOW },
     // cAdvisor also reports the sandbox and the whole pod, they must not count twice
     ...used({ ...labels, container: "POD" }, 0.1),
     ...used(labels, 1.1),
@@ -40,7 +42,7 @@ const values = (page: Page) =>
     )
   );
 
-test("a workload shows CPU, memory and network without any configuration", async ({ argocd, page }) => {
+test("a workload shows CPU, memory, network and disk without any configuration", async ({ argocd, page }) => {
   await argocd.start(new FakePrometheus(series));
 
   expect(await argocd.open(resource("Deployment", "web"))).toEqual(["Metrics"]);
@@ -50,6 +52,8 @@ test("a workload shows CPU, memory and network without any configuration", async
     "Memory (working set)": { "all pods": "180 MiB" },
     "Network received": { "all pods": "2 kB/s" },
     "Network sent": { "all pods": "6 kB/s" },
+    "Disk read": { "all pods": "3 kB/s" },
+    "Disk written": { "all pods": "8 kB/s" },
   });
   for (const interval of ["1h", "6h", "24h", "7d"]) {
     await expect(page.getByText(interval, { exact: true })).toBeVisible();

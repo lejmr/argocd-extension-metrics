@@ -6,7 +6,7 @@ const ingress = { ...resource("Ingress", "shop", { rules: [{ http: { paths: [rou
 const workload = { group: "apps", kind: "Deployment", namespace: "shop", name: "web" };
 const ingressNodes = [
   { group: "networking.k8s.io", kind: "Ingress", namespace: "shop", name: "shop" },
-  { group: "", kind: "Service", namespace: "shop", name: "web" },
+  { kind: "Service", namespace: "shop", name: "web" },
 ];
 
 const metrics = ["requests_total", "request_duration_seconds_bucket", "responses_bytes_total"];

@@ -42,9 +42,10 @@ export const Metrics = ({
   const applicationNamespace = application?.metadata?.namespace || "";
   const project = application?.spec?.project || "";
   const uid = application?.metadata?.uid || "";
-  // An application without an ingress does not need the tab for it. The tree may come later than the dashboard.
+  // An application without an ingress does not need the tab for it, nor a workload without a volume its graphs.
+  // The tree may come later than the dashboard.
   const rows: any[] = (dashboard?.rows || []).filter(
-    (row: any) => row.scope !== "ingress" || scopeOf(row, resource, application, tree)
+    (row: any) => !row.scope || scopeOf(row, resource, application, tree)
   );
   const tabs: string[] = (dashboard?.tabs || []).filter(
     (tab: string) => rows.some((row) => row.tab === tab) || !dashboard.rows?.some((row: any) => row.tab === tab)

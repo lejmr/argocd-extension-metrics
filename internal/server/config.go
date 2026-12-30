@@ -37,7 +37,7 @@ type Row struct {
 	Name  string `json:"name"`
 	Title string `json:"title"`
 	Tab   string `json:"tab"`
-	// Scope is "ingress" for a row about the ingresses of a resource instead of its pods.
+	// Scope is "ingress" or "volumes" for a row about the ingresses or volumes of a resource instead of its pods.
 	Scope  string   `json:"scope,omitempty"`
 	Graphs []*Graph `json:"graphs"`
 }
