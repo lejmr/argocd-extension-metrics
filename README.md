@@ -161,7 +161,7 @@ After install, edit the `config.json` key of the `argocd-metrics-server-configma
 ```
 
 - `applications[].name` is an Argo CD application name. The entry with `"default": true` is used for every application that does not have its own entry.
-- `groupKind` selects the resource page. Use `pod`, `deployment`, or `rollout`. Those are the only kinds the UI extension registers, and the value must be lowercase.
+- `groupKind` selects the resource page. Use `pod`, `deployment`, `rollout`, `statefulset`, `daemonset`, `replicaset`, `cronjob`, or `job`. Those are the only kinds the UI extension registers, and the value must be lowercase. `defaultDashboard`, next to `dashboards`, is used for the kinds that have no dashboard of their own.
 - `tabs` lists the tab names. Each row's `tab` must be one of them.
 - `graphType` is `line`, `pie`, or `anomaly`.
 - `metricName` is the Prometheus label used as the graph legend. Set it to the label in the query's `by (...)`.
