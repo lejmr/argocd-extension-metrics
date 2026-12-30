@@ -14,7 +14,7 @@ Before, the Deployment `web` also showed the pod of `web-stage`:
 
 ![Before](2-before.png)
 
-After:
+After, with `"victoriaMetrics": true` in the provider:
 
 ![After](2-after.png)
 
@@ -54,6 +54,6 @@ A CronJob that runs every five minutes, over seven days, with 32 MiB of memory f
 
 ![Before](7-before.png)
 
-After:
+After, with `"victoriaMetrics": true` in the provider:
 
 ![After](7-after.png)
