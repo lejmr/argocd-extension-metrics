@@ -220,6 +220,10 @@ This is a complete `config.json`:
 }
 ```
 
+A tab like this, here with a second graph:
+
+![Own tab next to the built-in one](./docs/images/own-tab.png)
+
 - `kinds` are the same values as `groupKind`. Without them the tab is shown everywhere.
 - A graph is a [usage graph](#usage-graphs) unless it has another `graphType`.
 - `title` of a row is optional.
