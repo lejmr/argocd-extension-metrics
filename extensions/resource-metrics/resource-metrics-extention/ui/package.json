@@ -17,7 +17,8 @@
   },
   "scripts": {
     "start": "webpack --config ./webpack.config.js --watch",
-    "build": "webpack --config ./webpack.config.js && tar -C dist -cvf extension.tar resources"
+    "build": "webpack --config ./webpack.config.js && tar -C dist -cvf extension.tar resources",
+    "test": "playwright test"
   },
   "eslintConfig": {
     "extends": [
@@ -37,6 +38,7 @@
     ]
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@types/react": "^17.0.44",
     "@types/react-dom": "^17.0.9",
     "@types/react-helmet": "^6.1.0",
