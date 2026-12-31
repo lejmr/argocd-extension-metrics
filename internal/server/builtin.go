@@ -61,7 +61,7 @@ func resourcesRows(groupKind string) []*Row {
 		}
 		return perSecond(metric+"{"+containers+"}", label, each) + " / 1000"
 	}
-	return []*Row{
+	rows := []*Row{
 		lineRow("", Graph{Name: "cpu", Title: "CPU", MetricName: label, YAxisUnit: "cores", ValueRounding: 3,
 			QueryExpression: perSecond("container_cpu_usage_seconds_total{"+containers+"}", label, oncePerContainer)}),
 		lineRow("", Graph{Name: "memory", Title: "Memory", Description: "Working set", MetricName: label, YAxisUnit: "MiB",
@@ -75,7 +75,14 @@ func resourcesRows(groupKind string) []*Row {
 		lineRow("", Graph{Name: "disk_written", Title: "Disk written", MetricName: label, YAxisUnit: "kB/s",
 			QueryExpression: disk("container_fs_writes_bytes_total")}),
 	}
+	for _, row := range rows {
+		row.Graphs[0].MaxSeries = maxPods
+	}
+	return rows
 }
+
+// as many as the UI has colors
+const maxPods = 19
 
 // lineRow is a row with one graph over its whole width, two of them do not fit next to each other.
 func lineRow(scope string, graph Graph) *Row {
