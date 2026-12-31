@@ -181,7 +181,7 @@ func (pp *PrometheusProvider) execute(ctx *gin.Context) {
 			ctx.JSON(http.StatusBadRequest, warningMsg.Error())
 			return
 		}
-		data.Data, err = json.Marshal(foldSeries(result, graph.MaxSeries, graph.MetricName))
+		data.Data, err = json.Marshal(foldSeries(result, graph.MaxSeries, graph.MetricName, graph.level && env.Get("batch") == "true"))
 		if err != nil {
 			ctx.JSON(http.StatusBadRequest, fmt.Errorf("error marshaling the data: %s", err))
 			return

@@ -25,7 +25,9 @@ type Graph struct {
 	QueryExpression string      `json:"queryExpression"`
 	YAxisUnit       string      `json:"yAxisUnit"`
 	// MaxSeries is the most lines of the graph, the smallest ones are added up as "other". Zero is no limit.
-	MaxSeries     int `json:"maxSeries,omitempty"`
+	MaxSeries int `json:"maxSeries,omitempty"`
+	// Runs of a job come one after another, so their levels, such as the memory, must not be added up.
+	level         bool
 	ValueRounding int `json:"valueRounding"`
 }
 
