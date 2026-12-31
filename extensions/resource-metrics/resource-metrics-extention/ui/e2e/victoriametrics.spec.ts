@@ -1,4 +1,4 @@
-import { expect, resource, test } from "./argocd";
+import { expect, legend, resource, test } from "./argocd";
 import { FakePrometheus } from "./prometheus";
 
 const labels = { namespace: "shop", pod: "sync-29384000-x2x4z", container: "sync" };
@@ -18,7 +18,6 @@ test("a CronJob on VictoriaMetrics uses increase_pure() when it is allowed", asy
 
   await argocd.open(cronJob);
 
-  await expect(page.locator("tbody tr").first()).toHaveText(/^all pods\s*50 m/);
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect.poll(() => legend(page, "CPU")).toEqual({ [labels.pod]: "0.05 cores" });
   expect(cpuQueries(prometheus).every((query) => query.includes("increase_pure("))).toBe(true);
 });

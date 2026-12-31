@@ -1,7 +1,7 @@
 // What belongs to the open resource: Argo CD knows the owner of every object of an application, so the metrics
 // of a pod or a volume count for everything above it, up to the application.
 
-import { INGRESSES, WORKLOADS } from "../../kinds";
+import { INGRESSES, WORKLOADS } from "../kinds";
 
 export interface Node {
   // left out for the core kinds

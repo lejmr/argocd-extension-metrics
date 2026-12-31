@@ -170,11 +170,7 @@ func (pp *PrometheusProvider) execute(ctx *gin.Context) {
 	if graph != nil {
 
 		var data AggregatedResponse
-		queryExpression := graph.QueryExpression
-		if ctx.Query("total") == "true" && graph.TotalQueryExpression != "" {
-			queryExpression = graph.TotalQueryExpression
-		}
-		result, warnings, err := executeGraphQuery(ctx, queryExpression, env, duration, pp)
+		result, warnings, err := executeGraphQuery(ctx, graph.QueryExpression, env, duration, pp)
 
 		if err != nil {
 			ctx.JSON(http.StatusBadRequest, err.Error())

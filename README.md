@@ -31,11 +31,9 @@ the cAdvisor metrics that Prometheus reads from the kubelets. The server expects
 `http://prometheus-operated.monitoring.svc.cluster.local:9090`. If yours is elsewhere, change
 `-prometheus-address` in `manifests/deployment.yaml`. A server with the same API, such as VictoriaMetrics or Thanos, works, too.
 
-This is a whole application, as one sum and by pod:
+This is a whole application:
 
 ![Built-in dashboard of an application](./docs/images/application.png)
-
-![Built-in dashboard of an application by pod](./docs/images/application-by-pod.png)
 
 The metrics follow the owners of the objects that Argo CD knows: a volume counts for its pod, the pod for its workload,
 and the workload for the application.
@@ -55,8 +53,6 @@ the share of errors, the response time and the data sent. It needs Prometheus to
   Only the default names are known, and the requests of a default backend of an Ingress without rules are not shown.
 - The number of requests is approximate. Prometheus does not see how a counter started, so the first request
   with a new status is missing.
-
-![Metrics of an Ingress](./docs/images/ingress.png)
 
 ![Ingress tab of an application](./docs/images/application-ingress.png)
 
@@ -193,7 +189,7 @@ To replace the built-in dashboard of a kind with your own, put it into `config.j
 - `applications[].name` is an Argo CD application name. The entry with `"default": true` is used for every application that does not have its own entry.
 - `groupKind` selects the resource page. Use `pod`, `deployment`, `rollout`, `statefulset`, `daemonset`, `replicaset`, `cronjob`, `job`, `persistentvolumeclaim`, `ingress`, `ingressroute`, or `application`. Those are the only kinds the UI extension registers, and the value must be lowercase. `defaultDashboard`, next to `dashboards`, is used for the kinds that have no dashboard of their own, but not for `application`, `persistentvolumeclaim`, `ingress` and `ingressroute`. Without both, a kind keeps its built-in dashboard.
 - `tabs` lists the tab names. Each row's `tab` must be one of them.
-- `graphType` is `line`, `pie`, `anomaly`, or `usage`. See [Usage graphs](#usage-graphs) for the last one.
+- `graphType` is `line`, `pie`, or `anomaly`.
 - `metricName` is the Prometheus label used as the graph legend. Set it to the label in the query's `by (...)`.
 - `queryExpression` is PromQL. `{{.name}}`, `{{.namespace}}`, `{{.application_name}}`, `{{.project}}`, and `{{.duration}}` are filled in from the resource being viewed. `{{.name}}` is the resource name plus `.*`. `{{.pods}}` and `{{.namespaces}}` are regular expressions that match only the pods of the resource, including the ones that are already gone: the pods of `web-stage` do not show up under `web`. Use them instead of `{{.name}}` for metrics with a `pod` label. They follow the names that Kubernetes gives to pods, they do not ask Argo CD: with workloads from several namespaces, a pod with a matching name in any of these namespaces counts. A value from the browser must not contain `'` or a backtick.
 - `provider.address` is the Prometheus URL reachable from the metrics server. Without it, `-prometheus-address` is used.
@@ -253,49 +249,18 @@ A tab like this, here with a second graph:
 
 - `kinds` are the same values as `groupKind`. Without them the tab is shown everywhere.
 - A tab with the name of another one, also of the built-in `Resources`, adds its rows to it.
-- A graph is a [usage graph](#usage-graphs) unless it has another `graphType`.
+- `graphType` is `line` unless you set another one.
 - `title` of a row is optional.
 - With `"scope": "ingress"` a row is about the ingresses of the resource. Its queries can use `{{.ingressNamespaces}}` and `{{.ingresses}}` for the labels of ingress-nginx, and `{{.traefikServices}}` for the label `service` of Traefik. The Prometheus operator renames `namespace` and `service` of the controllers to `exported_namespace` and `exported_service`.
 - With `"scope": "volumes"` a row is about the volumes of the resource. Its queries can use `{{.claimNamespaces}}` and `{{.claims}}` for the labels `namespace` and `persistentvolumeclaim`.
 
-### Usage graphs
+### Variables of the queries
 
-A row whose graphs all have `"graphType": "usage"` shows a workload or the whole application, as one sum
-(**Total**) or **By pod**, with a table of the current, average and maximum values. Pods that are already gone,
-for example from an older ReplicaSet, are included.
-
-![Usage graphs of a Deployment as one sum](./docs/images/usage-total.png)
-
-![Usage graphs of a Deployment by pod](./docs/images/usage-by-pod.png)
-
-```json
-{
-  "name": "cpu",
-  "title": "CPU",
-  "graphType": "usage",
-  "metricName": "pod",
-  "yAxisUnit": "cores",
-  "resource": "cpu",
-  "queryExpression": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=~\"{{.namespaces}}\",pod=~\"{{.pods}}\",container!=\"\"}[{{.window}}]))",
-  "totalQueryExpression": "sum(rate(container_cpu_usage_seconds_total{namespace=~\"{{.namespaces}}\",pod=~\"{{.pods}}\",container!=\"\"}[{{.window}}]))"
-}
-```
-
-- `totalQueryExpression` is the query of the **Total** view. Without it there is only the view by pod.
-- `resource` is `cpu` or `memory`. It adds the requests and limits from the manifest of the workload. The runs of a CronJob or Job come one after another, so the **Total** of their memory should be the largest pod (`max`), not a sum; the graph names it so.
-- `thresholds`, `colorSchemes` and `valueRounding` are only for the other types of graphs.
-- `yAxisUnit` is `cores`, `bytes`, `bytes/s` or `s`; the values are scaled to a readable unit. Anything else is written after the number.
-- `showCount` adds a column with the number of events in the whole interval to a graph of a rate per second.
-
-Besides `{{.namespaces}}` and `{{.pods}}`, their queries can use:
+Besides `{{.namespaces}}` and `{{.pods}}`, the queries can use:
 
 - `{{.step}}` is the distance of two points. `{{.window}}` is a range for `rate()` or `increase()` that has no gaps between the points and holds at least four samples; set `provider.scrapeInterval` if Prometheus does not scrape every `30s`. `{{.stepSeconds}}` and `{{.windowSeconds}}` are the same as numbers.
 - `{{.batch}}` is `true` for a CronJob, a Job and their pods, so a query can use `{{if .batch}}…{{else}}…{{end}}`.
 - `{{.victoriaMetrics}}` is `true` with `provider.victoriaMetrics`, so a query can use the functions that only MetricsQL has.
-
-A CronJob that runs every five minutes, over seven days, from a VictoriaMetrics with 32 MiB of memory and this setting:
-
-![A frequent CronJob over seven days](./docs/images/cronjob.png)
 
 ## Contributing
 
