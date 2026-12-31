@@ -171,19 +171,4 @@ export const test = base.extend<{ argocd: ArgoCD }>({
   },
 });
 
-// The names and last values of the lines of a graph, as its legend shows them under the mouse.
-export async function legend(page: Page, graph: string): Promise<Record<string, string>> {
-  const chart = page.locator(".recharts-wrapper", { has: page.locator(".chartYLabel, text").getByText(graph, { exact: true }) }).first();
-  if (!(await chart.count()) || !(await chart.locator(".recharts-line, .recharts-area").count())) {
-    return {};
-  }
-  await chart.scrollIntoViewIfNeeded();
-  const box = (await chart.locator(".recharts-cartesian-grid, .recharts-surface").first().boundingBox())!;
-  await page.mouse.move(0, 0);
-  await page.mouse.move(box.x + box.width / 2, box.y + 40);
-  return chart.locator(".legend-content > div").evaluateAll((rows) =>
-    Object.fromEntries(rows.map((row) => [row.querySelector(".legendLink")!.textContent, row.querySelector(".metrics-charts__value")!.textContent]))
-  );
-}
-
 export { expect } from "@playwright/test";

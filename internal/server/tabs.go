@@ -39,7 +39,7 @@ func prepareTabs(tabs []*Tab) error {
 				}
 				graph.Name = fmt.Sprintf("graph%d", k+1)
 				if graph.GraphType == "" {
-					graph.GraphType = lineGraph
+					graph.GraphType = usageGraph
 				}
 			}
 		}

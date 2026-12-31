@@ -1,5 +1,6 @@
+import { Page } from "@playwright/test";
 import { REGISTERED } from "../src/kinds";
-import { application, expect, legend, resource, test } from "./argocd";
+import { application, expect, resource, test } from "./argocd";
 import { FakePrometheus } from "./prometheus";
 
 const MiB = 2 ** 20;
@@ -30,16 +31,30 @@ const tree = {
   ],
 };
 
+// title of a graph -> name of a line -> its value now
+const values = (page: Page) =>
+  page.locator("section").evaluateAll((graphs) =>
+    Object.fromEntries(
+      graphs.map((graph) => [
+        graph.querySelector("strong")!.textContent,
+        Object.fromEntries([...graph.querySelectorAll("tbody tr")].map((row) => [row.children[0].textContent, row.children[1].textContent])),
+      ])
+    )
+  );
+
 test("a workload shows CPU, memory, network and disk without any configuration", async ({ argocd, page }) => {
   await argocd.start(new FakePrometheus(series));
 
   expect(await argocd.open(resource("Deployment", "web"))).toEqual(["Metrics"]);
 
-  const x = "web-7c9d8f6b5d-x2x4z", b = "web-7c9d8f6b5d-b9k4m";
-  await expect.poll(() => legend(page, "CPU")).toEqual({ [x]: "0.1 cores", [b]: "0.2 cores" });
-  await expect.poll(() => legend(page, "Memory")).toEqual({ [x]: "100 MiB", [b]: "80 MiB" });
-  await expect.poll(() => legend(page, "Network received")).toEqual({ [x]: "1 kB/s", [b]: "1 kB/s" });
-  await expect.poll(() => legend(page, "Disk written")).toEqual({ [x]: "4 kB/s", [b]: "4 kB/s" });
+  await expect.poll(() => values(page)).toEqual({
+    CPU: { "all pods": "300 m" },
+    "Memory (working set)": { "all pods": "180 MiB" },
+    "Network received": { "all pods": "2 kB/s" },
+    "Network sent": { "all pods": "6 kB/s" },
+    "Disk read": { "all pods": "3 kB/s" },
+    "Disk written": { "all pods": "8 kB/s" },
+  });
   for (const interval of ["1h", "6h", "24h", "7d"]) {
     await expect(page.getByText(interval, { exact: true })).toBeVisible();
   }
@@ -52,38 +67,6 @@ test("the server has a dashboard for every kind that the UI registers", async ({
     const opened = kind === "Application" ? application : { ...resource(kind, "web"), apiVersion: group ? `${group}/v1` : "v1" };
     expect(await argocd.open(opened, tree), kind).toEqual(["Metrics"]);
     await expect(page.getByText("7d", { exact: true }), kind).toBeVisible();
-    await expect(page.locator(".application-metrics__RowTitle").first(), kind).toBeVisible();
+    await expect(page.locator("section").first(), kind).toBeVisible();
   }
-});
-
-test("a long interval has fewer points and no gaps in the lines", async ({ argocd, page }) => {
-  const prometheus = new FakePrometheus(series);
-  await argocd.start(prometheus);
-
-  await argocd.open(resource("Deployment", "web"));
-  await page.getByText("7d", { exact: true }).click();
-
-  await expect.poll(() => legend(page, "CPU")).toEqual({
-    "web-7c9d8f6b5d-x2x4z": expect.stringContaining("cores"),
-    "web-7c9d8f6b5d-b9k4m": expect.stringContaining("cores"),
-  });
-  const line = page.locator(".recharts-line-curve, .recharts-area-curve").first();
-  expect((await line.getAttribute("d"))!.match(/M/g)).toHaveLength(1);
-});
-
-test("an application with many workloads is sent in the body", async ({ argocd, page }) => {
-  const names = Array.from({ length: 200 }, (_, i) => `a-service-with-quite-a-long-name-${i}`);
-  // Argo CD leaves out the group of the core kinds; what is not a workload must not be asked for
-  const nodes = [
-    ...names.map((name) => ({ group: "apps", kind: "StatefulSet", namespace: "shop", name })),
-    ...["Service", "ConfigMap"].map((kind) => ({ kind, namespace: "shop", name: "data" })),
-  ];
-  const methods: string[] = [];
-  page.on("request", (request) => request.url().includes("/graphs/") && methods.push(request.method()));
-  await argocd.start(new FakePrometheus([0, 199].flatMap((i) => pod(`${names[i]}-0`, "main", 0.1, 1))));
-
-  await argocd.open(application, { nodes });
-
-  await expect.poll(async () => Object.keys(await legend(page, "CPU"))).toEqual([`${names[0]}-0`, `${names[199]}-0`]);
-  expect(new Set(methods)).toEqual(new Set(["POST"]));
 });

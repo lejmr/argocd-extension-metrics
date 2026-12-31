@@ -1,4 +1,4 @@
-import { application, expect, legend, resource, test } from "./argocd";
+import { application, expect, resource, test } from "./argocd";
 import { FakePrometheus, Series } from "./prometheus";
 
 const route = (service: string) => ({ backend: { service: { name: service, port: { number: 80 } } } });
@@ -39,16 +39,18 @@ test("an Ingress shows its requests, errors, response time and data sent", async
 
   expect(await argocd.open(ingress)).toEqual(["Metrics"]);
 
-  await expect.poll(() => legend(page, "Requests")).toEqual({ "2xx": "9 req/s", "5xx": "1 req/s" });
-  await expect.poll(() => legend(page, "Errors")).toEqual({ "4xx": "0 %", "5xx": "10 %" });
-  await expect.poll(() => legend(page, "Response time")).toEqual({ p50: "0.05 s", p95: "0.4 s" });
+  await expect(page.locator("section header strong")).toHaveText(["Requests", "Errors", "Response time", "Data sent"]);
+  const rows = (title: string) => page.locator("section", { has: page.getByText(title, { exact: true }) }).locator("tbody tr");
+  await expect(rows("Requests")).toHaveText([/^2xx\s*9 req\/s/, /^5xx\s*1 req\/s/]);
+  await expect(rows("Errors")).toHaveText([/^4xx\s*0 %/, /^5xx\s*10 %/]);
+  await expect(rows("Response time")).toHaveText([/^p50\s*50 ms/, /^p95\s*400 ms/]);
 });
 
 test("the Ingress tab appears when the tree is loaded later", async ({ argocd, page }) => {
   await argocd.start(prometheus(web));
 
   await argocd.open(application, { nodes: [] });
-  await expect(page.locator(".application-metrics__RowTitle").getByText("CPU", { exact: true })).toBeVisible();
+  await expect(page.getByText("No pods to measure here")).toBeVisible();
   await expect(page.getByText("Ingress", { exact: true })).toHaveCount(0);
 
   await argocd.open(application, { nodes: [workload, ...ingressNodes] });

@@ -13,7 +13,7 @@ var ingressKinds = []string{"ingress", "ingressroute"}
 var builtinIntervals = []string{"1h", "6h", "24h", "7d"}
 
 const (
-	lineGraph       = "line"
+	usageGraph      = "usage"
 	resourcesTab    = "Resources"
 	ingressTab      = "Ingress"
 	applicationKind = "application"
@@ -25,23 +25,23 @@ func builtinDashboard(groupKind string) *Dashboard {
 	switch _, hasPods := podNames[groupKind]; {
 	case groupKind == applicationKind:
 		// the UI leaves out the second tab when the application has no ingress, and the volumes when there are none
-		dash.Tabs, dash.Rows = inTab(resourcesTab, append(resourcesRows(groupKind), volumesRows()...))
-		names, rows := inTab(ingressTab, ingressRows())
+		dash.Tabs, dash.Rows = inTab(resourcesTab, []*Row{resourcesRow(groupKind), volumesRow()})
+		names, rows := inTab(ingressTab, []*Row{ingressRow()})
 		dash.Tabs, dash.Rows = append(dash.Tabs, names...), append(dash.Rows, rows...)
 	case slices.Contains(ingressKinds, groupKind):
-		dash.Rows = ingressRows()
+		dash.Rows = []*Row{ingressRow()}
 	case groupKind == claimKind:
-		dash.Rows = volumesRows()
+		dash.Rows = []*Row{volumesRow()}
 	case hasPods:
-		dash.Rows = append(resourcesRows(groupKind), volumesRows()...)
+		dash.Rows = []*Row{resourcesRow(groupKind), volumesRow()}
 	default:
 		return nil
 	}
 	return dash
 }
 
-// resourcesRows show CPU, memory, network and disk: of a pod by its containers, of anything else by pod.
-func resourcesRows(groupKind string) []*Row {
+// resourcesRow shows CPU, memory, network and disk: of a pod by its containers, of anything else as one sum or by pod.
+func resourcesRow(groupKind string) *Row {
 	const pods = `namespace=~"{{.namespaces}}",pod=~"{{.pods}}"`
 	// without the totals of the pod and its sandbox
 	const containers = pods + `,container!="",container!="POD"`
@@ -49,41 +49,59 @@ func resourcesRows(groupKind string) []*Row {
 	if groupKind == "pod" {
 		label = "container"
 	}
-	network := func(metric string) string {
-		// one series for every interface; the counters belong to the pod, not to a container
-		all := func(expression string) string { return expression }
-		return perSecond(metric+"{"+pods+"}", "pod", all) + " / 1000"
+	graph := func(name, title, unit, label string, query func(label string) string) *Graph {
+		g := &Graph{
+			Name:            name,
+			Title:           title,
+			GraphType:       usageGraph,
+			MetricName:      label,
+			YAxisUnit:       unit,
+			QueryExpression: query(label),
+		}
+		if groupKind != "pod" {
+			g.TotalQueryExpression = query("")
+		}
+		return g
 	}
-	disk := func(metric string) string {
+	cpu := graph("cpu", "CPU", "cores", label, func(label string) string {
+		return perSecond("container_cpu_usage_seconds_total{"+containers+"}", label, oncePerContainer)
+	})
+	cpu.Resource = "cpu"
+	network := func(metric string) func(string) string {
+		// one series for every interface
+		all := func(expression string) string { return expression }
+		return func(label string) string { return perSecond(metric+"{"+pods+"}", label, all) }
+	}
+	disk := func(metric string) func(string) string {
 		// one series for every device
 		each := func(expression string) string {
 			return "max by (namespace, pod, container, device) (" + expression + ")"
 		}
-		return perSecond(metric+"{"+containers+"}", label, each) + " / 1000"
+		return func(label string) string { return perSecond(metric+"{"+containers+"}", label, each) }
 	}
-	return []*Row{
-		lineRow("", Graph{Name: "cpu", Title: "CPU", MetricName: label, YAxisUnit: "cores", ValueRounding: 3,
-			QueryExpression: perSecond("container_cpu_usage_seconds_total{"+containers+"}", label, oncePerContainer)}),
-		lineRow("", Graph{Name: "memory", Title: "Memory", Description: "Working set", MetricName: label, YAxisUnit: "MiB",
-			QueryExpression: memoryLevel("container_memory_working_set_bytes{"+containers+"}", label) + " / 1048576"}),
-		lineRow("", Graph{Name: "network_received", Title: "Network received", MetricName: "pod", YAxisUnit: "kB/s",
-			QueryExpression: network("container_network_receive_bytes_total")}),
-		lineRow("", Graph{Name: "network_sent", Title: "Network sent", MetricName: "pod", YAxisUnit: "kB/s",
-			QueryExpression: network("container_network_transmit_bytes_total")}),
-		lineRow("", Graph{Name: "disk_read", Title: "Disk read", MetricName: label, YAxisUnit: "kB/s",
-			QueryExpression: disk("container_fs_reads_bytes_total")}),
-		lineRow("", Graph{Name: "disk_written", Title: "Disk written", MetricName: label, YAxisUnit: "kB/s",
-			QueryExpression: disk("container_fs_writes_bytes_total")}),
+	memory := graph("memory", "Memory (working set)", "bytes", label, func(label string) string {
+		return memoryLevel("container_memory_working_set_bytes{"+containers+"}", label)
+	})
+	memory.Resource = "memory"
+	return &Row{
+		Name: "resources",
+		Graphs: []*Graph{
+			cpu,
+			memory,
+			// the network counters belong to the pod, not to a container
+			graph("network_received", "Network received", "bytes/s", "pod", network("container_network_receive_bytes_total")),
+			graph("network_sent", "Network sent", "bytes/s", "pod", network("container_network_transmit_bytes_total")),
+			graph("disk_read", "Disk read", "bytes/s", label, disk("container_fs_reads_bytes_total")),
+			graph("disk_written", "Disk written", "bytes/s", label, disk("container_fs_writes_bytes_total")),
+		},
 	}
 }
 
-// lineRow is a row with one graph over its whole width, two of them do not fit next to each other.
-func lineRow(scope string, graph Graph) *Row {
-	graph.GraphType = lineGraph
-	if graph.ValueRounding == 0 {
-		graph.ValueRounding = 2
+func aggregate(function, label string) string {
+	if label == "" {
+		return function
 	}
-	return &Row{Name: graph.Name, Title: graph.Title, Scope: scope, Graphs: []*Graph{&graph}}
+	return function + " by (" + label + ")"
 }
 
 // oncePerContainer counts a container once, although a kubelet that is scraped at /metrics/cadvisor
@@ -106,12 +124,17 @@ func perSecond(series, label string, each func(string) string) string {
 	// The same in one step. Only VictoriaMetrics has it, and only sum() right around it takes a fraction of the
 	// memory, so here a container that is scraped twice counts twice.
 	pure := fmt.Sprintf("increase_pure(%s[{{.window}}])", series)
-	return fmt.Sprintf("sum by (%s) ({{if and .batch .victoriaMetrics}}%s{{else if .batch}}%s{{else}}%s{{end}}) / {{.windowSeconds}}",
-		label, pure, each(job), each(fmt.Sprintf("increase(%s[{{.window}}])", series)))
+	return fmt.Sprintf("%s ({{if and .batch .victoriaMetrics}}%s{{else if .batch}}%s{{else}}%s{{end}}) / {{.windowSeconds}}",
+		aggregate("sum", label), pure, each(job), each(fmt.Sprintf("increase(%s[{{.window}}])", series)))
 }
 
-// memoryLevel is the memory of the containers now. A run of a job can fit between two points, so there it is the peak.
+// memoryLevel is the memory of the containers now. Runs of a job come one after another and fit between
+// two points, so all of them together are shown by the largest pod instead of their sum.
 func memoryLevel(series, label string) string {
-	return fmt.Sprintf("sum by (%s) ({{if .batch}}%s{{else}}%s{{end}})", label,
-		oncePerContainer(fmt.Sprintf("max_over_time(%s[{{.step}}])", series)), oncePerContainer(series))
+	now := oncePerContainer(series)
+	peak := oncePerContainer(fmt.Sprintf("max_over_time(%s[{{.step}}])", series))
+	if label == "" {
+		return fmt.Sprintf("{{if .batch}}max (sum by (namespace, pod) (%s)){{else}}sum (%s){{end}}", peak, now)
+	}
+	return fmt.Sprintf("sum by (%s) ({{if .batch}}%s{{else}}%s{{end}})", label, peak, now)
 }

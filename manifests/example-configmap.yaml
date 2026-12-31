@@ -58,6 +58,58 @@ data:
           },
           "dashboards": [
             {
+              "groupKind": "application",
+              "intervals": [
+                "1h",
+                "6h",
+                "24h"
+              ],
+              "rows": [
+                {
+                  "name": "usage",
+                  "title": "",
+                  "graphs": [
+                    {
+                      "name": "cpu",
+                      "title": "CPU",
+                      "graphType": "usage",
+                      "metricName": "pod",
+                      "yAxisUnit": "cores",
+                      "queryExpression": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=~\"{{.namespaces}}\", pod=~\"{{.pods}}\", container!=\"\", container!=\"POD\"}[{{.window}}]))",
+                      "totalQueryExpression": "sum(rate(container_cpu_usage_seconds_total{namespace=~\"{{.namespaces}}\", pod=~\"{{.pods}}\", container!=\"\", container!=\"POD\"}[{{.window}}]))"
+                    },
+                    {
+                      "name": "memory",
+                      "title": "Memory",
+                      "graphType": "usage",
+                      "metricName": "pod",
+                      "yAxisUnit": "bytes",
+                      "queryExpression": "sum by (pod) (container_memory_working_set_bytes{namespace=~\"{{.namespaces}}\", pod=~\"{{.pods}}\", container!=\"\", container!=\"POD\"})",
+                      "totalQueryExpression": "sum(container_memory_working_set_bytes{namespace=~\"{{.namespaces}}\", pod=~\"{{.pods}}\", container!=\"\", container!=\"POD\"})"
+                    },
+                    {
+                      "name": "network_received",
+                      "title": "Network received",
+                      "graphType": "usage",
+                      "metricName": "pod",
+                      "yAxisUnit": "bytes/s",
+                      "queryExpression": "sum by (pod) (rate(container_network_receive_bytes_total{namespace=~\"{{.namespaces}}\", pod=~\"{{.pods}}\"}[{{.window}}]))",
+                      "totalQueryExpression": "sum(rate(container_network_receive_bytes_total{namespace=~\"{{.namespaces}}\", pod=~\"{{.pods}}\"}[{{.window}}]))"
+                    },
+                    {
+                      "name": "network_sent",
+                      "title": "Network sent",
+                      "graphType": "usage",
+                      "metricName": "pod",
+                      "yAxisUnit": "bytes/s",
+                      "queryExpression": "sum by (pod) (rate(container_network_transmit_bytes_total{namespace=~\"{{.namespaces}}\", pod=~\"{{.pods}}\"}[{{.window}}]))",
+                      "totalQueryExpression": "sum(rate(container_network_transmit_bytes_total{namespace=~\"{{.namespaces}}\", pod=~\"{{.pods}}\"}[{{.window}}]))"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
               "groupKind": "pod",
               "tabs": ["Golden Signal"],
               "rows": [

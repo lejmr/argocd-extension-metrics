@@ -1,12 +1,6 @@
-// Proxies such as nginx accept 8 kB by default, and the headers with the cookie are not far from it.
-const MAX_URL = 4000;
-
-//Wrapper for fetch. The selection is part of the query; the one of a large application does not fit into a URL and goes to the body.
-export const apiCall = (url: string, headers: Record<string, string>, selection = "") => {
-  const request = url.length + selection.length > MAX_URL
-    ? fetch(url, { method: "POST", headers, body: new URLSearchParams(selection) })
-    : fetch(selection ? `${url}&${selection}` : url, { headers });
-  return request
+//Wrapper for fetch
+export const apiCall = (url: string, headers: Record<string, string>) => {
+  return fetch(url, { headers })
     .then((res) => res.json())
     .then((res) => res)
     .catch((err) => {
