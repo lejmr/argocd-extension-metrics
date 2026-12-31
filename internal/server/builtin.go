@@ -64,7 +64,7 @@ func resourcesRows(groupKind string) []*Row {
 	rows := []*Row{
 		lineRow("", Graph{Name: "cpu", Title: "CPU", MetricName: label, YAxisUnit: "cores", ValueRounding: 3,
 			QueryExpression: perSecond("container_cpu_usage_seconds_total{"+containers+"}", label, oncePerContainer)}),
-		lineRow("", Graph{Name: "memory", Title: "Memory", Description: "Working set", MetricName: label, YAxisUnit: "MiB",
+		lineRow("", Graph{Name: "memory", Title: "Memory", Description: "Working set", MetricName: label, YAxisUnit: "MiB", level: true,
 			QueryExpression: memoryLevel("container_memory_working_set_bytes{"+containers+"}", label) + " / 1048576"}),
 		lineRow("", Graph{Name: "network_received", Title: "Network received", MetricName: "pod", YAxisUnit: "kB/s",
 			QueryExpression: network("container_network_receive_bytes_total")}),
