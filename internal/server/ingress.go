@@ -92,8 +92,8 @@ func requestRate(nginxMetric, traefikMetric, class string) string {
 	}, " or ") + ")"
 }
 
-// ingressRow shows the requests that came through ingress-nginx or Traefik.
-func ingressRow() *Row {
+// ingressRows show the requests that came through ingress-nginx or Traefik.
+func ingressRows() []*Row {
 	requests := func(class string) string {
 		return requestRate("nginx_ingress_controller_requests", "traefik_service_requests_total", class)
 	}
@@ -108,29 +108,25 @@ func ingressRow() *Row {
 	quantile := func(name, value string) string {
 		return fmt.Sprintf(`label_replace(histogram_quantile(%s, sum by (le) (%s)),"quantile","%s","","")`, value, durations, name)
 	}
-	return &Row{
-		Name:  "ingress",
-		Scope: scopeIngress,
-		Graphs: []*Graph{
-			{
-				Name: "requests", Title: "Requests", GraphType: usageGraph, MetricName: "status", YAxisUnit: "req/s", ShowCount: true,
-				QueryExpression: fmt.Sprintf(`sum by (status) (label_replace(%s,"status","${1}xx","status","(.).*"))`, all),
-			},
-			{
-				Name: "errors", Title: "Errors", GraphType: usageGraph, MetricName: "status", YAxisUnit: "%",
-				Description:     "Share of the requests that ended with an error",
-				QueryExpression: errorShare("5") + " or " + errorShare("4"),
-			},
-			{
-				Name: "duration", Title: "Response time", GraphType: usageGraph, MetricName: "quantile", YAxisUnit: "s",
-				Description:     "p50: half of the requests was faster, p95: 95 % of them",
-				QueryExpression: quantile("p50", "0.5") + " or " + quantile("p95", "0.95"),
-			},
-			{
-				Name: "sent", Title: "Data sent", GraphType: usageGraph, MetricName: "status", YAxisUnit: "bytes/s",
-				QueryExpression: fmt.Sprintf(`sum by (status) (label_replace(%s,"status","${1}xx","status","(.).*"))`,
-					requestRate("nginx_ingress_controller_response_size_sum", "traefik_service_responses_bytes_total", ".")),
-			},
-		},
+	return []*Row{
+		lineRow(scopeIngress, Graph{
+			Name: "requests", Title: "Requests", MetricName: "status", YAxisUnit: "req/s",
+			QueryExpression: fmt.Sprintf(`sum by (status) (label_replace(%s,"status","${1}xx","status","(.).*"))`, all),
+		}),
+		lineRow(scopeIngress, Graph{
+			Name: "errors", Title: "Errors", MetricName: "status", YAxisUnit: "%",
+			Description:     "Share of the requests that ended with an error",
+			QueryExpression: errorShare("5") + " or " + errorShare("4"),
+		}),
+		lineRow(scopeIngress, Graph{
+			Name: "duration", Title: "Response time", MetricName: "quantile", YAxisUnit: "s", ValueRounding: 3,
+			Description:     "p50: half of the requests was faster, p95: 95 % of them",
+			QueryExpression: quantile("p50", "0.5") + " or " + quantile("p95", "0.95"),
+		}),
+		lineRow(scopeIngress, Graph{
+			Name: "sent", Title: "Data sent", MetricName: "status", YAxisUnit: "kB/s",
+			QueryExpression: fmt.Sprintf(`sum by (status) (label_replace(%s,"status","${1}xx","status","(.).*")) / 1000`,
+				requestRate("nginx_ingress_controller_response_size_sum", "traefik_service_responses_bytes_total", ".")),
+		}),
 	}
 }

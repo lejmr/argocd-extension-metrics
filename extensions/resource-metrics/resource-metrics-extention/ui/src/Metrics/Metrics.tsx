@@ -5,18 +5,8 @@ import { useState, useEffect } from "react";
 import ChartWrapper from "./Chart/ChartWrapper";
 import "./Metrics.scss";
 import { getDashBoard } from "./client";
-import Usage from "./Usage/Usage";
-import { scopeOf } from "./Usage/scope";
-
-const isUsage = (graph: any) => graph.graphType === "usage";
-
-// Usage graphs share their data and are drawn together, so a row that mixes them with others becomes two.
-const separateUsage = (row: any) => {
-  const usage = row.graphs?.filter(isUsage) || [];
-  return usage.length === 0 || usage.length === row.graphs.length
-    ? [row]
-    : [{ ...row, graphs: row.graphs.filter((graph: any) => !isUsage(graph)) }, { ...row, title: "", graphs: usage }];
-};
+import { scopeOf } from "./scope";
+import { stepFor } from "./step";
 
 export const Metrics = ({
   application,
@@ -42,6 +32,7 @@ export const Metrics = ({
   const applicationNamespace = application?.metadata?.namespace || "";
   const project = application?.spec?.project || "";
   const uid = application?.metadata?.uid || "";
+  const step = stepFor(duration);
   // An application without an ingress does not need the tab for it, nor a workload without a volume its graphs.
   // The tree may come later than the dashboard.
   const rows: any[] = (dashboard?.rows || []).filter(
@@ -69,7 +60,7 @@ export const Metrics = ({
       .then((data: any) => {
         setIsLoading(false);
         setHasMetrics(true);
-        setDashboard({ ...data, rows: data?.rows?.flatMap(separateUsage) });
+        setDashboard(data);
         setIntervals(data?.intervals || []);
         if (data?.tabs?.length) {
           setSelectedTab(data.tabs[0]);
@@ -132,20 +123,8 @@ export const Metrics = ({
         ) {
           return <></>;
         }
-        if (row?.graphs?.length && row.graphs.every(isUsage)) {
-          return (
-            <Usage
-              key={row.name}
-              application={application}
-              resource={resource}
-              tree={tree}
-              row={row}
-              interval={duration}
-            />
-          );
-        }
         // the server turns it into the {{.namespaces}}, {{.pods}} and other variables of the queries
-        const selection = new URLSearchParams(scopeOf(row, resource, application, tree)?.query || {});
+        const selection = `${new URLSearchParams(scopeOf(row, resource, application, tree) || {})}`;
         return (
           <>
             <div className="application-metrics">
@@ -155,7 +134,7 @@ export const Metrics = ({
               {row?.graphs?.map((graph: any) => {
                 const url = `/extensions/metrics/api/applications/${applicationName}/groupkinds/${resource.kind.toLowerCase()}/rows/${row.name
                   }/graphs/${graph.name
-                  }?name=${resourceName || applicationName}.*&namespace=${namespace}&application_name=${applicationName}&project=${project}&uid=${uid}&duration=${duration}&${selection}`;
+                  }?name=${resourceName || applicationName}.*&namespace=${namespace}&application_name=${applicationName}&project=${project}&uid=${uid}&duration=${duration}&step=${step}s`;
                 return (
                   <ChartWrapper
                     applicationName={applicationName}
@@ -165,6 +144,8 @@ export const Metrics = ({
                     setHighlight={setHighlight}
                     events={events}
                     queryPath={url}
+                    selection={selection}
+                    step={step}
                     resource={resource}
                     groupBy={graph.metricName}
                     name={resourceName}

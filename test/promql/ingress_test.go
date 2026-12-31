@@ -7,10 +7,10 @@ import (
 )
 
 const (
-	requests = "ingress/graphs/requests"
-	failed   = "ingress/graphs/errors"
-	duration = "ingress/graphs/duration"
-	sent     = "ingress/graphs/sent"
+	requests = "requests/graphs/requests"
+	failed   = "errors/graphs/errors"
+	duration = "duration/graphs/duration"
+	sent     = "sent/graphs/sent"
 	end      = 20 * time.Minute
 )
 
@@ -36,7 +36,7 @@ func TestTraefik(t *testing.T) {
 	assertValues(t, map[string]float64{"2xx": 4.5, "5xx": 0.5}, at(t, server, "ingress", requests, "status", end, shop))
 	assertValues(t, map[string]float64{"4xx": 0, "5xx": 10}, at(t, server, "ingress", failed, "status", end, shop))
 	assertValues(t, map[string]float64{"p50": 0.1 * 50 / 90, "p95": 0.3}, at(t, server, "ingress", duration, "quantile", end, shop))
-	assertValues(t, map[string]float64{"2xx": 100}, at(t, server, "ingress", sent, "status", end, shop))
+	assertValues(t, map[string]float64{"2xx": 0.1}, at(t, server, "ingress", sent, "status", end, shop))
 	assertValues(t, map[string]float64{"5xx": 30}, at(t, server, "ingressroute", requests, "status", end, through("IngressRoute/a/api", "a/web/80")))
 	assertValues(t, map[string]float64{}, at(t, server, "ingress", requests, "status", end, through("Ingress/a/none", "")))
 	assertValues(t, map[string]float64{}, at(t, server, "ingress", failed, "status", end, through("Ingress/a/none", "")))
@@ -55,6 +55,6 @@ func TestIngressNginx(t *testing.T) {
 	shop := through("Ingress/a/shop", "a/web/80")
 	assertValues(t, map[string]float64{"2xx": 2, "4xx": 1}, at(t, server, "ingress", requests, "status", end, shop))
 	assertValues(t, map[string]float64{"4xx": 100. / 3, "5xx": 0}, at(t, server, "ingress", failed, "status", end, shop))
-	assertValues(t, map[string]float64{"2xx": 100}, at(t, server, "ingress", sent, "status", end, shop))
+	assertValues(t, map[string]float64{"2xx": 0.1}, at(t, server, "ingress", sent, "status", end, shop))
 	assertValues(t, map[string]float64{}, at(t, server, "ingress", requests, "status", end, through("Ingress/nginx/shop", "")))
 }

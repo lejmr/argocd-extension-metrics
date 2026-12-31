@@ -33,25 +33,19 @@ func claimSelectors(claims string) (map[string]string, error) {
 	}, nil
 }
 
-// volumesRow shows how full the volumes are. The kubelet measures them, but not those of the type hostPath.
-func volumesRow() *Row {
+// volumesRows show how full the volumes are. The kubelet measures them, but not those of the type hostPath.
+func volumesRows() []*Row {
 	// a volume that is mounted on more nodes is reported by each of them
 	stats := func(metric string) string {
 		return fmt.Sprintf(`max by (namespace, persistentvolumeclaim) (%s{namespace=~"{{.claimNamespaces}}",persistentvolumeclaim=~"{{.claims}}"})`, metric)
 	}
-	graph := func(name, title, unit, query string) *Graph {
-		return &Graph{
-			Name: name, Title: title, GraphType: usageGraph, MetricName: "volume", YAxisUnit: unit,
-			QueryExpression: fmt.Sprintf(`max by (volume) (label_replace(%s,"volume","$1","persistentvolumeclaim","(.*)"))`, query),
-		}
+	row := func(name, title, unit, query string) *Row {
+		return lineRow(scopeVolumes, Graph{Name: name, Title: title, MetricName: "volume", YAxisUnit: unit,
+			QueryExpression: fmt.Sprintf(`max by (volume) (label_replace(%s,"volume","$1","persistentvolumeclaim","(.*)"))`, query)})
 	}
 	used := stats("kubelet_volume_stats_used_bytes")
-	return &Row{
-		Name:  "volumes",
-		Scope: scopeVolumes,
-		Graphs: []*Graph{
-			graph("volume_usage", "Volume usage", "%", "100 * "+used+" / "+stats("kubelet_volume_stats_capacity_bytes")),
-			graph("volume_used", "Volume used", "bytes", used),
-		},
+	return []*Row{
+		row("volume_usage", "Volume usage", "%", "100 * "+used+" / "+stats("kubelet_volume_stats_capacity_bytes")),
+		row("volume_used", "Volume used", "MiB", used+" / 1048576"),
 	}
 }

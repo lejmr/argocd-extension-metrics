@@ -15,7 +15,7 @@ type Result = { labels: Record<string, string>; value: number; until?: number };
 const SELECTOR = /(\w+)\{((?:[^"}]|"(?:\\.|[^"\\])*")*)\}/g;
 const MATCHER = /(\w+)\s*(=~|!=|=)\s*("(?:\\.|[^"\\])*")/g;
 
-// FakePrometheus understands the selectors of a query, its first "by (label)" and a number that divides it, nothing else:
+// FakePrometheus understands the selectors of a query, its first "by (label)" and the numbers that divide it, nothing else:
 // it finds the series, adds them up by the label and answers with a flat line.
 export class FakePrometheus {
   queries: string[] = [];
@@ -76,7 +76,7 @@ export class FakePrometheus {
       return special.reply(found);
     }
     const by = /by\s*\((\w+)\)/.exec(query)?.[1];
-    const divisor = Number(/\/ (\d+)$/.exec(query)?.[1] || 1);
+    const divisor = (/( \/ \d+)+$/.exec(query)?.[0].match(/\d+/g) || []).reduce((product, n) => product * Number(n), 1);
     const groups = new Map<string, Result>();
     found.forEach(({ labels, value, until }) => {
       const key = by ? labels[by] || "" : "";
