@@ -1,4 +1,4 @@
-import { expect, resource, test } from "./argocd";
+import { expect, legend, resource, test } from "./argocd";
 import { FakePrometheus } from "./prometheus";
 
 const requests = {
@@ -27,10 +27,10 @@ test("an own tab is next to the built-in one, only on its kinds", async ({ argoc
   await argocd.open(resource("Deployment", "web"));
   await expect(page.locator(".application-metrics__Tab")).toHaveText(["Resources", "HTTP server"]);
   await page.getByText("HTTP server").click();
-  await expect(page.locator("tbody tr")).toHaveText([/^200\s*12 req\/s/, /^500\s*0\.5 req\/s/]);
-  await expect(page.getByText("CPU", { exact: true })).toHaveCount(0);
+  await expect.poll(() => legend(page, "Requests")).toEqual({ 200: "12 req/s", 500: "0.5 req/s" });
+  await expect(page.locator(".application-metrics__RowTitle").getByText("CPU", { exact: true })).toHaveCount(0);
 
   await argocd.open(resource("StatefulSet", "db"));
-  await expect(page.getByText("CPU", { exact: true })).toBeVisible();
+  await expect(page.locator(".application-metrics__RowTitle").getByText("CPU", { exact: true })).toBeVisible();
   await expect(page.getByText("HTTP server")).toHaveCount(0);
 });

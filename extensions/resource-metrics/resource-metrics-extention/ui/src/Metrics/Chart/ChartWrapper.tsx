@@ -50,6 +50,8 @@ export const ChartWrapper = ({
   events,
   graphType,
   queryPath,
+  selection,
+  step,
   project,
   applicationNamespace,
   filterChart,
@@ -138,7 +140,7 @@ export const ChartWrapper = ({
             obj?.values?.map((kp: [any, any], i: number) => {
               if (
                 obj?.values?.length &&
-                metricObj.data?.[i - 1]?.[0] < kp[0] - 61
+                metricObj.data?.[i - 1]?.[0] < kp[0] - step - 1
               ) {
                 metricObj.data.push({
                   x: (obj?.values?.[i - 1]?.[0] || 0) + 60,
@@ -172,7 +174,7 @@ export const ChartWrapper = ({
               obj?.values?.map((kp: [any, any], i: number) => {
                 if (
                   obj?.values?.length &&
-                  metricObj.data?.[i - 1]?.[0] < kp[0] - 61
+                  metricObj.data?.[i - 1]?.[0] < kp[0] - step - 1
                 ) {
                   metricObj.data.push({
                     x: (obj?.values?.[i - 1]?.[0] || 0) + 60,
@@ -192,7 +194,7 @@ export const ChartWrapper = ({
 
         return { data: formattedData, thresholds: formattedThresholdData };
       },
-    [labelKey, groupBy, name, title, metric, yUnit]
+    [labelKey, groupBy, name, title, metric, yUnit, step]
   );
 
   useEffect(() => {
@@ -203,7 +205,8 @@ export const ChartWrapper = ({
         applicationName,
         applicationNamespace,
         project,
-      })
+      }),
+      selection
     )
       .then((data) => {
         setChartsData({
@@ -214,7 +217,7 @@ export const ChartWrapper = ({
       .catch((err) => {
         console.error("res.data", err);
       });
-  }, [queryPath, resource]);
+  }, [queryPath, selection, resource]);
 
   return useMemo(
     () => (
