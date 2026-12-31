@@ -24,7 +24,9 @@ type Graph struct {
 	Thresholds      []Threshold `json:"thresholds"`
 	QueryExpression string      `json:"queryExpression"`
 	YAxisUnit       string      `json:"yAxisUnit"`
-	ValueRounding   int         `json:"valueRounding"`
+	// MaxSeries is the most lines of the graph, the smallest ones are added up as "other". Zero is no limit.
+	MaxSeries     int `json:"maxSeries,omitempty"`
+	ValueRounding int `json:"valueRounding"`
 }
 
 type Row struct {
